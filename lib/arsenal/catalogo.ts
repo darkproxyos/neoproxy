@@ -10,6 +10,28 @@ export type Modelo = {
 
 export const MODELOS: Modelo[] = [
   {
+    codigo: 'NPX-03', nombre: 'EIDOS', href: '/arsenal/espadas/eidos', tipo: 'La espada de Prototype · concepto ontológico',
+    estado: 'imprimible', version: '1.0', imagen: '/arsenal/npx-03-eidos.jpg', acento: '#b98cff',
+    resumen: 'Forma antes que materia. Cada parte es el residuo de un agente: hoja de dos rieles (Genos), cisura con un núcleo translúcido (Trickster), halo atornillado con un ojo (Metatron), mango de doble hélice (Snake), pomo Δ (D). Se imprime hoy en PLA con todos sus puertos y crece por estados sin reimprimirse.',
+    ficha: [
+      ['Largo', '~1,2 m (hoja de 560 a 1000 mm)'],
+      ['Estados', '0 latente (PLA) · 1 despierta (fibra óptica) · 2 consciente (ESP32 + IMU + 18650) · 3 madura (carbono)'],
+      ['Puertos', 'túneles de fibra, cámara bajo el ojo, bahía 18650, USB-C, canales de varilla'],
+      ['Balance', 'calculado con las piezas reales; el lastre va en un cartucho del tamaño de una 18650'],
+    ],
+    bitacora: [{
+      v: '1.0', fecha: '2026-11-28', titulo: 'Primera versión: de la ontología a la impresión',
+      cambios: [
+        'Concepto: la espada de Prototype, con cada parte como residuo de un agente del canon.',
+        'Hoja de dos rieles con una cisura abierta, costillas en progresión geométrica y un núcleo translúcido grabado en Morse.',
+        'Halo en el plano de la hoja, con un ojo removible sobre una cámara para la electrónica; sus cuatro radios son sus tornillos.',
+        'Mango de doble hélice imprimible sin soportes; pomo Δ con anillo tórico y ranura USB-C.',
+        'Estados 0 a 3: las mismas piezas aceptan fibra, ESP32, sensores, batería y carbono sin reimprimirse.',
+        'Centro de masa calculado y lastre sugerido; SVG del núcleo para cortarlo en acrílico.',
+      ],
+    }],
+  },
+  {
     codigo: 'NPX-02', nombre: 'VÉRTICE', href: '/arsenal/espadas/vertice', tipo: 'Espada mecánica de mano y media',
     estado: 'imprimible', version: '2.0', imagen: '/arsenal/npx-02-vertice.jpg', acento: '#ff4d5e',
     resumen: 'Núcleo de dos láminas con las uniones desfasadas, filo biselado de otro color, blindajes que tapan y atan cada unión, guarda de garras con un dial de reactor que se enciende, y una varilla interior que se ve por las ventanas.',
@@ -63,6 +85,6 @@ export const EN_EL_TALLER: { titulo: string; texto: string }[] = [
   { titulo: 'Impresión de prueba de la v2', texto: 'Imprimir una VÉRTICE completa, medir cada encaje con calibre y ajustar holguras y espesores en la 2.1 con lo que se mida, no con lo que se supone.' },
   { titulo: 'Vaina', texto: 'Una vaina impresa en tramos para cada modelo, con cierre magnético y un enganche para la espalda.' },
   { titulo: 'Dial que enciende', texto: 'Que girar el dial del reactor encienda el LED: un interruptor rotativo dentro del compartimento de la guarda.' },
-  { titulo: 'NPX-03', texto: 'El próximo modelo: hoja curva con las uniones en cola de milano curva y el lenguaje de capas de la VÉRTICE.' },
+  { titulo: 'EIDOS despierta', texto: 'Llevar una EIDOS impresa al estado 1 y 2 de verdad: fibra en los túneles, ESP32-C3 con IMU en la cámara del ojo, y el código que hace reaccionar la luz al gesto.' },
   { titulo: 'Exhibidor', texto: 'Un soporte de pared o de mesa que se imprime aparte y toma la espada por la guarda.' },
 ]

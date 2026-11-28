@@ -29,17 +29,21 @@ export type SwordViewerApi = {
   resetView(): void
   focus(c: [number, number, number], r: number): void
   view(alpha: number, beta: number): void
+  setGlowGroups(groups: string[]): void
   snapshot(): string
 }
+export type Finish = { spec: number; pow: number; emis: number; alpha?: number }
 
 // brillo y dureza de cada material
-const FINISH: Record<string, { spec: number; pow: number; emis: number }> = {
+const FINISH: Record<string, Finish> = {
   nucleo: { spec: 0.62, pow: 56, emis: 0.05 }, filo: { spec: 0.85, pow: 110, emis: 0.08 }, blindaje: { spec: 0.32, pow: 22, emis: 0.04 },
   guarda: { spec: 0.55, pow: 48, emis: 0.05 }, pomo: { spec: 0.55, pow: 48, emis: 0.05 }, mango: { spec: 0.16, pow: 10, emis: 0.03 },
   dial: { spec: 0.7, pow: 80, emis: 0.35 }, manguera: { spec: 0.35, pow: 30, emis: 0.02 }, varilla: { spec: 0.7, pow: 70, emis: 0.02 },
 }
 
-export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3 }: { onReady: (api: SwordViewerApi | null) => void; initialAlpha?: number }) {
+// finish: acabados propios de un modelo (se suman a los de siempre); glowGroups: grupos que brillan enteros
+export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3, finish }: { onReady: (api: SwordViewerApi | null) => void; initialAlpha?: number; finish?: Record<string, Finish> }) {
+  const finishRef = useRef(finish)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const apiRef = useRef<SwordViewerApi | null>(null)
   const readyRef = useRef(onReady)
@@ -65,11 +69,14 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3 
     const fill = new DirectionalLight('f', new Vector3(0.15, -0.35, 1), scene); fill.intensity = 0.22
     const glow = new GlowLayer('glow', scene, { blurKernelSize: 18 }); glow.intensity = 0.7
     // brillan solo la fibra y el dial; las demás piezas entran negras al mapa de brillo, así lo tapan
-    const glowing = new Set<Mesh>()
+    const glowing = new Set<Mesh>(), groupOf = new Map<Mesh, string>()
+    let glowGroups = new Set<string>(['dial'])
     glow.customEmissiveColorSelector = (mesh, _sub, material, result) => {
-      if (glowing.has(mesh as Mesh) && glowOn) { const e = (material as StandardMaterial).emissiveColor; result.set(e.r, e.g, e.b, 1) }
+      const on = glowing.has(mesh as Mesh) || glowGroups.has(groupOf.get(mesh as Mesh) ?? '')
+      if (on && glowOn) { const e = (material as StandardMaterial).emissiveColor; result.set(e.r, e.g, e.b, 1) }
       else result.set(0, 0, 0, 0)
     }
+    const fin = (g: string): Finish => finishRef.current?.[g] ?? FINISH[g] ?? FINISH.nucleo
 
     let palette: Palette = {}
     const mats = new Map<string, StandardMaterial>()
@@ -77,8 +84,9 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3 
       let m = mats.get(group)
       if (!m) {
         m = new StandardMaterial(`m-${group}`, scene)
-        const f = FINISH[group] ?? FINISH.nucleo
+        const f = fin(group)
         m.specularColor = new Color3(f.spec, f.spec, f.spec * 1.04); m.specularPower = f.pow
+        if (f.alpha !== undefined && f.alpha < 1) { m.alpha = f.alpha; m.backFaceCulling = false }
         mats.set(group, m)
       }
       return m
@@ -88,9 +96,9 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3 
     let glowOn = true
     const paint = () => {
       for (const [g, m] of mats) {
-        const c = Color3.FromHexString(palette[g] ?? '#808890'), f = FINISH[g] ?? FINISH.nucleo
+        const c = Color3.FromHexString(palette[g] ?? '#808890'), f = fin(g)
         m.diffuseColor = c
-        m.emissiveColor = c.scale(g === 'dial' ? (glowOn ? f.emis : 0.06) : f.emis)
+        m.emissiveColor = c.scale(glowGroups.has(g) ? (glowOn ? Math.max(f.emis, 0.35) : 0.06) : f.emis)
       }
       const l = Color3.FromHexString(palette.luz ?? '#00e0ff')
       luz.emissiveColor = glowOn ? l : l.scale(0.18)
@@ -120,7 +128,7 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3 
 
     const api: SwordViewerApi = {
       begin(center, radius) {
-        root?.dispose(); root = new TransformNode('espada', scene); units = []; glowing.clear()
+        root?.dispose(); root = new TransformNode('espada', scene); units = []; glowing.clear(); groupOf.clear()
         step = Math.max(40, radius * 0.16)
         const r = fitRadius(radius)
         cam.target.set(center[0], center[1], center[2]); cam.radius = r
@@ -133,7 +141,7 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3 
         const meshes: Mesh[] = []
         if (p.view.P.length) { const m = build(p.key, p.view.P, p.view.N); m.material = mat(p.group); m.parent = node; meshes.push(m) }
         if (p.view.gP.length) { const g = build(`${p.key}-luz`, p.view.gP, p.view.gN); g.material = luz; g.parent = node; glowing.add(g); meshes.push(g) }
-        if (p.group === 'dial') for (const m of meshes) glowing.add(m)
+        for (const m of meshes) groupOf.set(m, p.group)
         let lines: LinesMesh | null = null
         if (p.view.lines.length) {
           const L = p.view.lines, segs: Vector3[][] = []
@@ -148,7 +156,7 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3 
       },
       removePart(k) {
         const i = units.findIndex((u) => u.key === k)
-        if (i >= 0) { for (const m of units[i].meshes) glowing.delete(m); units[i].node.dispose(); units.splice(i, 1) }
+        if (i >= 0) { for (const m of units[i].meshes) { glowing.delete(m); groupOf.delete(m) } units[i].node.dispose(); units.splice(i, 1) }
       },
       setPalette(p) { palette = p; paint() },
       setExplode(e) { explodeT = e },
@@ -157,6 +165,7 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3 
         for (const u of units) if (u.group === g) u.node.setEnabled(on)
       },
       setGlow(on) { glowOn = on; glow.intensity = on ? 0.7 : 0; paint() },
+      setGlowGroups(gs) { glowGroups = new Set(gs); paint() },
       setLines(on) { linesOn = on; for (const u of units) u.lines?.setEnabled(on) },
       setSpin(on) { if (cam.autoRotationBehavior) cam.autoRotationBehavior.idleRotationSpeed = on ? 0.08 : 0 },
       zoom(f) { zoomBy(cam, f) },
