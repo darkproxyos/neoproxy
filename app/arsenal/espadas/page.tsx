@@ -33,6 +33,10 @@ export default function EspadasPage() {
         <p style={{ fontSize: 11.5, lineHeight: 1.95, color: '#7f96b2', maxWidth: 900, margin: '0 0 36px' }}>
           Son piezas de exhibición: los filos son romos y el material no corta. Los diseños son originales de NeoProxy.
         </p>
+        <Link href="/arsenal/espadas/historia" className="press" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', margin: '-18px 0 32px', padding: '12px 16px', border: `1px solid ${AMBER}55`, background: '#0b0905', color: '#e8dcc6', textDecoration: 'none', fontSize: 12, lineHeight: 1.7 }}>
+          <span style={{ color: AMBER, letterSpacing: 3 }}>ESTUDIO ▸ HISTORIA DE LA ESPADA</span>
+          <span style={{ color: '#a9bdd4' }}>De 3300 a.C. al anime: anatomía, atlas a escala, diseño, metalurgia, cultura y ficción.</span>
+        </Link>
 
         <section style={{ display: 'grid', gap: 22 }}>
           {MODELOS.map((m) => (
