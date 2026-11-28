@@ -277,6 +277,7 @@ export function verify(b: Built): Verification {
   let M = 0, MX = 0
   for (const p of b.parts) {
     if (!p.print || !fill[p.group]) continue
+    if (p.group === 'cartucho' && opts.estado >= 2) continue // desde el estado 2 la 18650 ocupa la bahía en su lugar
     const { v, x } = volCentroid(p.mesh), m = (v / 1000) * dens * (fill[p.group] as number) * (p.key === 'ojo-A' ? 2 : 1)
     M += m; MX += m * x
   }
@@ -343,7 +344,7 @@ export function paramsJson(b: Built, v: Verification | null) {
       `2 túneles de Ø${(2 * D.rf).toFixed(1)} mm a lo largo de la cisura, de la punta a la cámara del ojo (fibra de 3 mm, ~${fibLen} mm cada una)`,
       `cámara del ojo: Ø${(2 * guardGeom(D).rCh).toFixed(0)} mm × ${(2 * (D.Gz - 2)).toFixed(0)} mm, bajo el ojo removible`,
       `bahía del mango: Ø${(2 * D.rb).toFixed(1)} × ${D.bayLen} mm (18650), con canal de cables de Ø5,2 mm hasta la espiga`,
-      'pomo: hueco de 19 × 8 × 34 mm para el módulo de carga y ranura USB-C de 9,4 × 3,6 mm',
+      `pomo: hueco de 19 × 8 × ${Math.round(D.Lp - 4.5)} mm para el módulo de carga y ranura USB-C de 9,4 × 3,6 mm`,
       `2 canales de varilla de Ø${(2 * D.rr).toFixed(1)} mm × ${Math.round(D.rodLen)} mm`,
     ],
     electrico: [
