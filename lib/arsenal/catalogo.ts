@@ -11,7 +11,7 @@ export type Modelo = {
 export const MODELOS: Modelo[] = [
   {
     codigo: 'NPX-04', nombre: 'BRASA', href: '/arsenal/espadas/brasa', tipo: 'La espada de Genos · herramienta industrial de un filo',
-    estado: 'imprimible', version: '1.0', imagen: '/arsenal/npx-04-brasa.jpg', acento: '#ff4d5e',
+    estado: 'imprimible', version: '1.1', imagen: '/arsenal/npx-04-brasa.jpg', acento: '#ff4d5e',
     resumen: 'Lomo escalonado, un filo de luz translúcido encastrado e iluminado desde atrás, un cuerpo atornillado con un pistón a la vista, una manguera que lleva los cables y un pomo de garra que protege el USB-C. Cada detalle que parece decoración tiene una función. Con visor físico: metal, desgaste y reflejos de estudio.',
     ficha: [
       ['Largo', '~1 m (hoja de 560 a 900 mm)'],
@@ -21,6 +21,16 @@ export const MODELOS: Modelo[] = [
       ['Puntas', 'tanto facetada, cuchillo curva'],
     ],
     bitacora: [{
+      v: '1.1', fecha: '2026-11-29', titulo: 'Holguras medidas, piezas sueltas y cómo se siente',
+      cambios: [
+        'Tres holguras según la función (deslizante, de presión, de paso) en vez de una sola, y la probeta de calibración que mide las de tu impresora: los generadores las usan y lo anotan en el JSON.',
+        'La verificación detecta cualquier parte que el mallado deje suelta (antes se descartaba en silencio).',
+        'Inercia alrededor de la mano y centro de percusión, además de la masa y el balance.',
+        'JSON con versión del generador, huella de los parámetros, origen de cada número, receta del laminador y gramos de filamento por color.',
+        'La detección encontró una astilla de 21 mm³ en la punta: la ranura del filo de luz cortaba la lámina de lado a lado. Ahora el filo de luz termina donde la faceta todavía deja pared.',
+        'Con la luz encendida, la masa ya no cuenta un lastre que no cabe: la bahía es de la batería.',
+      ],
+    }, {
       v: '1.0', fecha: '2026-11-29', titulo: 'Primera versión: de una referencia a una pieza que se arma',
       cambios: [
         'Diseño a partir del lenguaje de una imagen de referencia: cada rasgo traducido a una función y a una forma imprimible.',
@@ -34,7 +44,7 @@ export const MODELOS: Modelo[] = [
   },
   {
     codigo: 'NPX-03', nombre: 'EIDOS', href: '/arsenal/espadas/eidos', tipo: 'La espada de Prototype · concepto ontológico',
-    estado: 'imprimible', version: '1.0', imagen: '/arsenal/npx-03-eidos.jpg', acento: '#b98cff',
+    estado: 'imprimible', version: '1.1', imagen: '/arsenal/npx-03-eidos.jpg', acento: '#b98cff',
     resumen: 'Forma antes que materia. Cada parte es el residuo de un agente: hoja de dos rieles (Genos), cisura con un núcleo translúcido (Trickster), halo atornillado con un ojo (Metatron), mango de doble hélice (Snake), pomo Δ (D). Se imprime hoy en PLA con todos sus puertos y crece por estados sin reimprimirse.',
     ficha: [
       ['Largo', '~1,2 m (hoja de 560 a 1000 mm)'],
@@ -43,6 +53,16 @@ export const MODELOS: Modelo[] = [
       ['Balance', 'calculado con las piezas reales; el lastre va en un cartucho del tamaño de una 18650'],
     ],
     bitacora: [{
+      v: '1.1', fecha: '2026-11-29', titulo: 'Holguras medidas, piezas sueltas y cómo se siente',
+      cambios: [
+        'Tres holguras según la función (deslizante, de presión, de paso) en vez de una sola, y la probeta de calibración que mide las de tu impresora: los generadores las usan y lo anotan en el JSON.',
+        'La verificación detecta cualquier parte que el mallado deje suelta (antes se descartaba en silencio).',
+        'Inercia alrededor de la mano y centro de percusión, además de la masa y el balance.',
+        'JSON con versión del generador, huella de los parámetros, origen de cada número, receta del laminador y gramos de filamento por color.',
+        'SVG del núcleo con compensación del corte del láser (kerf) a elección.',
+        'MOSFET del estado 2: AO3400 (SOT-23, especificado a 2,5 V de gate) en vez de un TO-220 que no entra en la cámara.',
+      ],
+    }, {
       v: '1.0', fecha: '2026-11-28', titulo: 'Primera versión: de la ontología a la impresión',
       cambios: [
         'Concepto: la espada de Prototype, con cada parte como residuo de un agente del canon.',
@@ -108,7 +128,7 @@ export const EN_EL_TALLER: { titulo: string; texto: string }[] = [
   { titulo: 'Impresión de prueba de la v2', texto: 'Imprimir una VÉRTICE completa, medir cada encaje con calibre y ajustar holguras y espesores en la 2.1 con lo que se mida, no con lo que se supone.' },
   { titulo: 'Vaina', texto: 'Una vaina impresa en tramos para cada modelo, con cierre magnético y un enganche para la espalda.' },
   { titulo: 'Dial que enciende', texto: 'Que girar el dial del reactor encienda el LED: un interruptor rotativo dentro del compartimento de la guarda.' },
-  { titulo: 'BRASA 1.1', texto: 'Calcomanías y textos pintados como los de la referencia, mango en TPU y una versión de la garra que se imprime aparte en otro color.' },
+  { titulo: 'BRASA 1.2', texto: 'Calcomanías y textos pintados como los de la referencia, mango en TPU y una versión de la garra que se imprime aparte en otro color.' },
   { titulo: 'EIDOS despierta', texto: 'Llevar una EIDOS impresa al estado 1 y 2 de verdad: fibra en los túneles, ESP32-C3 con IMU en la cámara del ojo, y el código que hace reaccionar la luz al gesto.' },
   { titulo: 'Exhibidor', texto: 'Un soporte de pared o de mesa que se imprime aparte y toma la espada por la guarda.' },
 ]

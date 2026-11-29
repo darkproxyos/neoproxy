@@ -73,6 +73,9 @@ export default function EidosApp() {
   const [busy, setBusy] = useState('GENERANDO…'), [err, setErr] = useState(''), [prog, setProg] = useState<[number, number]>([0, 0])
   const [explode, setExplode] = useState(0), [glow, setGlow] = useState(true), [spin, setSpin] = useState(true), [lines, setLines] = useState(true)
   const [hidden, setHidden] = useState<string[]>([])
+  const [kerf, setKerf] = useState(0.15)                       // ancho de corte del láser para el SVG del núcleo (0,15 mm: CO₂ típico en acrílico de 2 mm)
+  const kerfRef = useRef(kerf)
+  kerfRef.current = kerf // eslint-disable-line react-hooks/refs -- se lee solo al exportar
   const api = useRef<SwordViewerApi | null>(null), pool = useRef<Worker[]>([]), verifier = useRef<Worker | null>(null), req = useRef(0)
   const optsRef = useRef(o), job = useRef<{ req: number; mode: 'view' | 'export'; total: number; got: Got; done: number; look: Look } | null>(null)
   optsRef.current = o // eslint-disable-line react-hooks/refs -- espejo para los hilos (se lee solo desde manejadores)
@@ -114,7 +117,7 @@ export default function EidosApp() {
     const files: { name: string; data: Uint8Array }[] = []
     for (const s of metaRef.current.list) { const p = j.got[s.key]; if (s.print && p?.stl) files.push({ name: s.print.file.replace('.stl', s.print.count > 1 ? `-x${s.print.count}.stl` : '.stl'), data: new Uint8Array(p.stl) }) }
     files.push({ name: 'eidos-parametros.json', data: new TextEncoder().encode(m.json ?? '{}') })
-    files.push({ name: 'eidos-nucleo-acrilico.svg', data: new TextEncoder().encode(coreSvg(metaRef.current.D)) })
+    files.push({ name: 'eidos-nucleo-acrilico.svg', data: new TextEncoder().encode(coreSvg(metaRef.current.D, kerfRef.current)) })
     files.push({ name: 'LEEME.txt', data: new TextEncoder().encode(readme(m.json ?? '{}')) })
     const zip = zipStore(files)
     const a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = `npx-03-eidos-${optsRef.current.largo}mm-estado${optsRef.current.estado}.zip`; a.click()
@@ -310,6 +313,10 @@ export default function EidosApp() {
               <span style={{ color: c.ok ? GREEN : RED }}>{c.ok ? '●' : '✕'}</span> <b style={{ fontWeight: 400, color: '#fff' }}>{c.name}</b> <span style={{ color: DIM }}>— {c.detail}</span>
             </div>
           ))}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
+            <span style={{ fontSize: 10.5, letterSpacing: 1.5, color: FAINT }}>SVG · KERF DEL LÁSER</span>
+            {[0, 0.1, 0.15, 0.2].map((k) => <Chip key={k} on={kerf === k} onClick={() => setKerf(k)}>{k ? `${k.toFixed(2).replace('.', ',')} mm` : 'SIN COMPENSAR'}</Chip>)}
+          </div>
           <button type="button" className="press" onClick={exportAll} disabled={!!busy} style={{ minHeight: 48, marginTop: 6, background: `linear-gradient(90deg,#8a5cff,${VIOLET})`, color: '#0a0414', border: 'none', fontFamily: mono, fontWeight: 700, fontSize: 12, letterSpacing: 1.5, cursor: busy ? 'default' : 'pointer', opacity: busy && !exporting ? 0.5 : 1 }}>
             {exporting ? `${busy}${prog[1] && prog[0] < prog[1] ? ` ${prog[0]}/${prog[1]}` : ''}` : 'DESCARGAR TODO (STL + JSON + SVG)'}
           </button>
@@ -329,7 +336,7 @@ function readme(json: string): string {
     const j = JSON.parse(json)
     const L: string[] = ['NPX-03 EIDOS · la espada de Prototype · NeoProxy Arsenal', '', j.aviso, '', j.ontologia.idea, '', `Largo total ${j.medidas.largoTotalMm} mm · holgura ${j.medidas.holguraMm} mm · estado ${j.estadoActual.n} (${j.estadoActual.nombre})`, '', 'PIEZAS']
     for (const p of j.piezas) L.push(`  ${p.archivo}${p.copias > 1 ? ` (×${p.copias})` : ''} — ${p.nombre} · ${p.color} · ${p.nota}`)
-    L.push('', 'eidos-nucleo-acrilico.svg — el núcleo para cortar en acrílico de 2 mm, en los mismos tramos que los STL del núcleo (de arriba abajo: de la guarda a la punta). Rojo: corte; azul: grabado (la señal en Morse).')
+    L.push('', 'eidos-nucleo-acrilico.svg — el núcleo para cortar en acrílico de 2 mm, en los mismos tramos que los STL del núcleo (de arriba abajo: de la guarda a la punta). Rojo: corte; azul: grabado (la señal en Morse). La línea de corte ya está corrida la mitad del kerf elegido (lo dice el título del SVG): se corta sobre la línea.')
     L.push('', 'PUERTOS (ya impresos desde el estado 0)')
     for (const x of j.puertos) L.push(`  · ${x}`)
     L.push('', 'ESTADOS')

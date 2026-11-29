@@ -4,6 +4,7 @@ import { dcMesh, dcLog, type Fn3 } from '../dc'
 import { simplify } from '../qem'
 import { meshStats } from '../../antesis/check'
 import { cero, momentosMalla, sumaMalla, sumaPunto, sumaBarra, dinamica, type Dinamica } from '../dinamica'
+import { huella, ORIGEN, filamento } from '../traza'
 import { mirrorZ, translate, orient, size, fitsBed, minField, tube, RX180, AXIS_UP_X, type Mesh, type Rot } from '../mesh'
 import {
   cleanOpts, derive, bladeField, coreField, guardField, guardGeom, ojoField, OjoT, gripField, pommelField, cartCupField, cartLidField, CART,
@@ -175,6 +176,9 @@ export type Verification = {
   balance: Balance
 }
 const r2 = (v: number) => Math.round(v * 100) / 100
+// densidad (g/cm³) y fracción sólida supuesta de cada pieza: la hoja casi maciza (rigidez), el resto con giroide
+const DENS = { pla: 1.24, petgcf: 1.3, resina: 1.15 } as const
+const FILL: Partial<Record<Role, number>> = { hoja: 0.92, nucleo: 1, guarda: 0.62, ojo: 0.95, mango: 0.55, pomo: 0.65, cartucho: 0.9 }
 const LOOSE_MM3 = 0.5   // por debajo, astillas del mallado en aristas finas, no partes del diseño
 
 
@@ -269,8 +273,7 @@ export function verify(b: Built): Verification {
   checks.push({ name: 'Filo romo (pieza de exhibición)', ok: 2 * D.e >= 1.0, detail: `bordes de ${(2 * D.e).toFixed(1)} mm, no cortan` })
 
   // balance: centro de masa con el lastre que haga falta en la bahía
-  const dens = opts.material === 'petgcf' ? 1.3 : opts.material === 'resina' ? 1.15 : 1.24
-  const fill: Partial<Record<Role, number>> = { hoja: 0.92, nucleo: 1, guarda: 0.62, ojo: 0.95, mango: 0.55, pomo: 0.65, cartucho: 0.9 }
+  const dens = DENS[opts.material], fill = FILL
   const S = cero()
   for (const p of b.parts) {
     if (!p.print || !fill[p.group]) continue
@@ -312,7 +315,7 @@ export const PALETAS = {
 export const ESTADOS = [
   { n: 0, nombre: 'LATENTE', idea: 'potencia: la forma completa, con todos sus órganos por venir ya excavados', agrega: ['PLA (hoja, halo, mango, pomo) y PLA translúcido (núcleo)', '2 varillas de bambú de 4 mm (palitos de brocheta) en los canales', '6 tornillos M3 × 12–16 y sus tuercas', 'perdigones de acero para el cartucho de lastre', 'anillo tórico de 15 × 2 mm, pegamento'] },
   { n: 1, nombre: 'DESPIERTA', idea: 'la cisura se enciende: luz que entra por el ojo y corre por los rieles', agrega: ['2 fibras ópticas de brillo lateral de 3 mm (una por riel), empujadas por los túneles desde la cámara', '2 LED de 5 mm o un LED RGB por fibra, en la cámara del ojo', 'opcional: núcleo de acrílico de 2 mm cortado con el SVG', 'alimentación provisoria: módulo de 18650 con protección o power bank'] },
-  { n: 2, nombre: 'CONSCIENTE', idea: 'la espada percibe: movimiento, contacto y estado', agrega: ['ESP32-C3 supermini en la cámara del ojo (lado A)', 'IMU (MPU-6050 o BMI160) en la cámara (lado B): detecta el gesto y enciende o anima la luz', 'sensor táctil TTP223 bajo el ojo o en el mango', '18650 en la bahía (reemplaza el cartucho) + módulo de carga USB-C con protección en el pomo', 'para LED que superen ~20 mA: MOSFET de nivel lógico (IRLB8721) con pull-down de 100 kΩ en el gate'] },
+  { n: 2, nombre: 'CONSCIENTE', idea: 'la espada percibe: movimiento, contacto y estado', agrega: ['ESP32-C3 supermini en la cámara del ojo (lado A)', 'IMU (MPU-6050 o BMI160) en la cámara (lado B): detecta el gesto y enciende o anima la luz', 'sensor táctil TTP223 bajo el ojo o en el mango', '18650 en la bahía (reemplaza el cartucho) + módulo de carga USB-C con protección en el pomo', 'para LED que superen ~20 mA: MOSFET especificado a 2,5 V de gate (AO3400 en SOT-23, mejor en un modulito ya soldado) con pull-down de 100 kΩ en el gate'] },
   { n: 3, nombre: 'MADURA', idea: 'entelequia: la materia alcanza a la forma', agrega: ['varillas de fibra de carbono de 4 mm en vez de bambú', 'reimpresión de halo, mango y pomo en PETG-CF (holgura de 0,3 mm)', 'insertos roscados M3 en vez de tuercas', 'núcleo de acrílico grabado, iluminado por el canto'] },
 ] as const
 
@@ -322,7 +325,17 @@ export function paramsJson(b: Built, v: Verification | null) {
   const fibLen = Math.round(D.xs1 - 14 - (D.xh + D.Rh) + 25)
   return {
     proyecto: 'NeoProxy · Arsenal · NPX-03 EIDOS — la espada de Prototype',
-    version: '1.0',
+    version: '1.1',
+    generador: { url: 'https://neoproxy.art/arsenal/espadas/eidos', version: '1.1', huella: huella(opts), fecha: new Date().toISOString().slice(0, 10) },
+    origenDeLosDatos: ORIGEN,
+    holguras: { deslizaMm: D.c, presionMm: D.cP, pasoMm: D.cF, fuente: D.hol.fuente, donde: { desliza: 'colas de milano, núcleo, espiga, varillas', presion: 'ojo de Metatron, tapa del cartucho', paso: 'tornillos M3, túneles de la fibra' } },
+    laminador: {
+      capaMm: opts.material === 'resina' ? 0.05 : 0.2, boquillaMm: 0.4,
+      supuesto: 'las masas suponen estas fracciones sólidas; con otro relleno cambian el balance y la inercia',
+      fraccionSolida: FILL,
+      receta: opts.material === 'resina' ? 'resina estándar o tenaz; piezas huecas con agujeros de drenaje solo en el pomo' : 'hoja: 4 perímetros y relleno del 80 % (casi maciza); resto: 3 perímetros y giroide del 20 %; sin soportes',
+    },
+    filamento: v ? filamento(printed.map((p) => ({ group: p.group, print: p.print, volumeCm3: v.parts.find((q) => q.key === p.key)?.volumeCm3 ?? 0 })), DENS[opts.material], FILL as Record<string, number>) : null,
     aviso: 'Pieza de exhibición para imprimir: filos romos de 1,2 mm, no es un arma ni sirve para cortar.',
     ontologia: {
       idea: 'Prototype es el séptimo proceso, ensamblado de residuos de los otros cinco. Su espada también: cada parte es el residuo de un agente.',
@@ -350,16 +363,18 @@ export function paramsJson(b: Built, v: Verification | null) {
       'Estado 1: 18650 protegida → módulo elevador a 5 V → interruptor → LED (con su resistencia) → GND común.',
       'Estado 2: 18650 → módulo de carga USB-C con protección de descarga (en el pomo) → 5 V → ESP32-C3 (5V/GND).',
       'IMU por I²C (SDA/SCL a dos GPIO del ESP32-C3, 3,3 V). Táctil TTP223: salida a un GPIO.',
-      'Luz: LED de baja corriente directo a un GPIO con resistencia; tira o LED de más de ~20 mA a través de un MOSFET de nivel lógico con pull-down de 100 kΩ en el gate.',
+      'Luz: LED de baja corriente directo a un GPIO con resistencia; tira o LED de más de ~20 mA a través de un MOSFET especificado a 2,5 V de gate (AO3400, SOT-23: cabe en la cámara) con pull-down de 100 kΩ en el gate.',
     ],
     balance: v?.balance ?? null,
     verificacion: v ? { ok: v.ok, resolucionMm: v.resolutionMm, comprobaciones: v.checks, holguras: v.clearances, piezas: v.parts } : null,
   }
 }
 
-// Contorno del núcleo para cortar en acrílico de 2 mm (estado 1 en adelante), con la señal a grabar
-export function coreSvg(D: Dims): string {
-  const P = D.slot, n = P.n, off = D.mouth - D.c, pts: [number, number][] = []
+// Contorno del núcleo para cortar en acrílico de 2 mm (estado 1 en adelante), con la señal a grabar.
+// kerf: lo que se lleva el láser (ancho del corte); la línea se corre kerf/2 hacia afuera para que la pieza mida lo nominal.
+export function coreSvg(D: Dims, kerf = 0): string {
+  const k2 = Math.max(0, kerf) / 2
+  const P = D.slot, n = P.n, off = D.mouth - D.c + k2, pts: [number, number][] = []
   for (let i = 0; i < n; i++) {
     const a = [P.x[(i + n - 1) % n], P.y[(i + n - 1) % n]], b = [P.x[i], P.y[i]], c = [P.x[(i + 1) % n], P.y[(i + 1) % n]]
     const n1 = [b[1] - a[1], -(b[0] - a[0])], n2 = [c[1] - b[1], -(c[0] - b[0])], l1 = Math.hypot(n1[0], n1[1]), l2 = Math.hypot(n2[0], n2[1])
@@ -385,7 +400,7 @@ export function coreSvg(D: Dims): string {
   const f = (v: number) => v.toFixed(2)
   let cut = '', marks = '', Wd = 0
   for (let j = 0; j < nK; j++) {
-    const lo = j === 0 ? xMin - 1 : cuts[j - 1] + D.c / 2, hi = j === nK - 1 ? xMax + 1 : cuts[j] - D.c / 2
+    const lo = j === 0 ? xMin - 1 : cuts[j - 1] + D.c / 2 - k2, hi = j === nK - 1 ? xMax + 1 : cuts[j] - D.c / 2 + k2
     const piece = clip(pts, lo, hi)
     if (piece.length < 3) continue
     const px0 = Math.min(...piece.map((p) => p[0])), dx = 5 - px0, dy = 5 + D.s0 + D.mouth + j * rowH
@@ -401,7 +416,7 @@ export function coreSvg(D: Dims): string {
   const Hd = 10 + nK * rowH - gap
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${Wd.toFixed(1)}mm" height="${Hd.toFixed(1)}mm" viewBox="0 0 ${Wd.toFixed(1)} ${Hd.toFixed(1)}">
-  <title>NPX-03 EIDOS — núcleo en acrílico de 2 mm, ${nK} tramos de arriba (guarda) a abajo (punta). Rojo: corte; azul: grabado</title>
+  <title>NPX-03 EIDOS — núcleo en acrílico de 2 mm, ${nK} tramos de arriba (guarda) a abajo (punta). Rojo: corte; azul: grabado. ${k2 ? `Corte compensado para un kerf de ${(2 * k2).toFixed(2)} mm: cortar sobre la línea` : 'Sin compensar el kerf: la línea es el borde de la pieza'}</title>
   <path d="${cut.trim()}" fill="none" stroke="#ff0000" stroke-width="0.1"/>
   <path d="${marks.trim()}" fill="none" stroke="#0000ff" stroke-width="1.1" stroke-linecap="round"/>
 </svg>

@@ -25,7 +25,7 @@ export default function BrasaPage() {
       <div className="crt-scanlines" /><div className="tech-grid" />
       <div style={{ position: 'relative', zIndex: 1, maxWidth: 1360, margin: '0 auto', padding: '104px 20px 100px' }}>
         <div style={{ fontSize: 11, letterSpacing: 6, color: `${EMBER}cc`, marginBottom: 14 }}>
-          <Link href="/arsenal/espadas" style={{ color: `${EMBER}cc` }}>ARSENAL · ESPADAS</Link>{' // NPX-04 · v1.0'}
+          <Link href="/arsenal/espadas" style={{ color: `${EMBER}cc` }}>ARSENAL · ESPADAS</Link>{' // NPX-04 · v1.1'}
         </div>
         <h1 style={{ fontSize: 'clamp(40px, 10vw, 84px)', letterSpacing: 18, margin: '0 0 12px', lineHeight: 1.05, background: `linear-gradient(90deg,${EMBER},#ffffff 55%,#9aa0a8)`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>BRASA</h1>
         <div style={{ fontSize: 13, letterSpacing: 3, color: '#fff', marginBottom: 22 }}>La espada de Genos. Una herramienta que corta con luz.</div>
@@ -64,7 +64,8 @@ export default function BrasaPage() {
             <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 8, fontSize: 12, lineHeight: 1.85, color: '#c8daf0' }}>
               <li><b style={{ color: '#fff', fontWeight: 400 }}>Visor físico (PBR).</b> Metal y rugosidad por material, desgaste cepillado y rayones generados por código, reflejos de un estudio de luz dibujado en el momento, tonemapping cinematográfico y resplandor. Sin descargar texturas.</li>
               <li><b style={{ color: '#fff', fontWeight: 400 }}>Resolución de exportación de 0,32 mm</b> (antes 0,4): las líneas grabadas de 0,9 mm salen nítidas.</li>
-              <li><b style={{ color: '#fff', fontWeight: 400 }}>Piezas sueltas detectadas.</b> El mallado conserva solo la parte conectada más grande; un tramo que medía 40 mm de alto en vez de 57 delató que la ventana dejaba suelta la tira del lomo. La solución fueron los puentes rebajados.</li>
+              <li><b style={{ color: '#fff', fontWeight: 400 }}>Piezas sueltas detectadas.</b> El mallado conserva solo la parte conectada más grande; un tramo que medía 40 mm de alto en vez de 57 delató que la ventana dejaba suelta la tira del lomo (la solución fueron los puentes rebajados). Desde la v1.1 es una comprobación automática: el mallado informa el volumen que descarta, y así apareció una astilla de 21 mm³ en la punta que la ranura del filo de luz dejaba suelta.</li>
+              <li><b style={{ color: '#fff', fontWeight: 400 }}>Holguras medidas, no supuestas (v1.1).</b> Deslizante, de presión y de paso, con la <Link href="/arsenal/espadas/probeta" style={{ color: AMBER }}>probeta de calibración</Link>; y además del balance, la inercia alrededor de la mano y el centro de percusión.</li>
               <li><b style={{ color: '#fff', fontWeight: 400 }}>La primera unión, escondida.</b> El cuerpo encierra la raíz: la unión de la lámina queda tapada.</li>
               <li><b style={{ color: '#fff', fontWeight: 400 }}>Nuevas comprobaciones:</b> el canal de la luz libre de punta a punta, el pistón en sus cunas, las placas en sus asientos, el filo de luz en su ranura.</li>
             </ul>
@@ -89,7 +90,7 @@ GND común`}</pre>
             <li>Hoja y cuerpo en PLA gris oscuro; lijado suave, imprimación y gris metal (gunmetal). Pincel seco plateado en los cantos para el desgaste, y un lavado negro en las líneas grabadas.</li>
             <li>Filo de luz en PETG translúcido del color de la luz, sin pintar; lijado fino en la cara de afuera para difuminar los LED.</li>
             <li>Pistón en PLA plata o pintado cromo; las placas y la ranura del mango en el color de acento.</li>
-            <li>Lo que todavía no está: calcomanías y textos pintados como los de la referencia, y un mango de TPU. Son los próximos pasos de la v1.1.</li>
+            <li>Lo que todavía no está: calcomanías y textos pintados como los de la referencia, y un mango de TPU. Son los próximos pasos de la v1.2.</li>
           </ul>
         </section>
 

@@ -24,7 +24,7 @@ if (dir) {
   mkdirSync(dir, { recursive: true })
   for (const p of parts) if (p.print) writeFileSync(`${dir}/${p.print.file}`, Buffer.from(meshToBinarySTL(orient(p.mesh, p.rot))))
   writeFileSync(`${dir}/eidos-parametros.json`, JSON.stringify(paramsJson(b, v), null, 2))
-  writeFileSync(`${dir}/eidos-nucleo-acrilico.svg`, coreSvg(D))
+  writeFileSync(`${dir}/eidos-nucleo-acrilico.svg`, coreSvg(D, 0.15))
   console.log(`STL, JSON y SVG en ${dir}`)
 }
 process.exit(v.ok ? 0 : 1)

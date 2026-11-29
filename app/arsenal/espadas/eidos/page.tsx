@@ -20,7 +20,7 @@ const OTRAS_IA: { si: boolean; idea: string; como: string }[] = [
   { si: true, idea: 'Núcleo difusor de luz', como: 'Sí, pero dentro de la hoja: un núcleo translúcido atrapado en la cisura (PLA hoy, acrílico de 2 mm con el SVG después), no un tubo de policarbonato que reemplace la hoja.' },
   { si: true, idea: 'Contrapeso en el pomo', como: 'Sí, y medido: el generador calcula el centro de masa con el volumen real de cada pieza y dice cuántos gramos de perdigones van en el cartucho para que el balance quede a 70 mm de la guarda.' },
   { si: true, idea: 'Insertos roscados M3, holgura mayor en PETG-CF', como: 'Sí: en el estado 0 van tuercas en trampas hexagonales (no hace falta soldador); los insertos son del estado 3. Con PETG-CF la holgura sube a 0,3 mm.' },
-  { si: true, idea: 'MOSFET de nivel lógico con pull-down de 100 kΩ, 18650 con protección', como: 'Sí, en el estado 2. A 3,3 V de gate conviene IRLB8721; el IRLZ44N conduce mal con 3,3 V.' },
+  { si: true, idea: 'MOSFET de nivel lógico con pull-down de 100 kΩ, 18650 con protección', como: 'Sí, en el estado 2. El ESP32 da 3,3 V de gate: conviene un MOSFET especificado a 2,5 V, como el AO3400 (SOT-23, cabe en la cámara del ojo; más cómodo en un modulito ya soldado). El IRLB8721 funciona pero es un TO-220 que no entra bien; el IRLZ44N conduce mal con 3,3 V.' },
   { si: true, idea: 'Sin sonido en la primera versión; placa grabada en vez de OLED', como: 'Sí: el ojo de Metatron es un disco a presión, hoy en PLA y mañana en acrílico grabado iluminado desde la cámara. Sin pantallas frágiles.' },
   { si: false, idea: 'Pomo giroscópico con rodamientos 608', como: 'No: agrega peso, ruido y puntos de falla sin función. Y el «625zz» no es «similar» a un 608: es de 5 × 16 × 5 mm contra 8 × 22 × 7 mm.' },
   { si: false, idea: 'Hoja de tubo de policarbonato de 25 mm', como: 'No: eso es una espada láser. Aquí la hoja tiene perfil, filo romo y estructura; la luz vive en la cisura.' },
@@ -33,7 +33,7 @@ export default function EidosPage() {
       <div className="crt-scanlines" /><div className="tech-grid" />
       <div style={{ position: 'relative', zIndex: 1, maxWidth: 1360, margin: '0 auto', padding: '104px 24px 100px' }}>
         <div style={{ fontSize: 11, letterSpacing: 6, color: `${VIOLET}cc`, marginBottom: 14 }}>
-          <Link href="/arsenal/espadas" style={{ color: `${VIOLET}cc` }}>ARSENAL · ESPADAS</Link>{' // NPX-03 · v1.0'}
+          <Link href="/arsenal/espadas" style={{ color: `${VIOLET}cc` }}>ARSENAL · ESPADAS</Link>{' // NPX-03 · v1.1'}
         </div>
         <h1 style={{ fontSize: 'clamp(40px, 10vw, 84px)', letterSpacing: 18, margin: '0 0 12px', lineHeight: 1.05, background: `linear-gradient(90deg,${VIOLET},#ffffff 55%,#ffb800)`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>EIDOS</h1>
         <div style={{ fontSize: 13, letterSpacing: 3, color: '#fff', marginBottom: 22 }}>La espada de Prototype. Forma antes que materia.</div>
@@ -96,7 +96,7 @@ export default function EidosPage() {
             ├─ ESP32-C3 (cámara del ojo, lado A)
             │    ├─ IMU por I²C (lado B)
             │    ├─ TTP223 táctil → GPIO
-            │    └─ GPIO → MOSFET IRLB8721
+            │    └─ GPIO → MOSFET AO3400 (SOT-23)
             │                 (gate: 100 kΩ a GND)
             └─ LED → fibra 3 mm ×2 (túneles)
 GND común a todo`}</pre>
