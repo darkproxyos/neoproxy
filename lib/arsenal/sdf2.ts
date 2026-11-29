@@ -9,19 +9,86 @@ export type Pt = [number, number]
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
+// Índice de segmentos por franjas de x (para polígonos y polilíneas largas). La distancia más corta se
+// busca desde la franja del punto hacia afuera y se corta cuando la franja siguiente ya está más lejos
+// que lo encontrado; adentro/afuera se decide con un rayo vertical, que solo cruza segmentos de la
+// franja del punto. El resultado es exactamente el mismo que recorrer todos los segmentos.
+class SegIndex {
+  x0: number; bw: number; nb: number; start: Int32Array; segs: Int32Array
+  constructor(xs: Float64Array, a: Int32Array, b: Int32Array, x0: number, x1: number) {
+    const m = a.length
+    this.nb = Math.max(1, Math.min(4096, Math.ceil(m / 3)))
+    this.x0 = x0; this.bw = (x1 - x0) / this.nb || 1
+    const lo = new Int32Array(m), hi = new Int32Array(m), cnt = new Int32Array(this.nb + 1)
+    for (let i = 0; i < m; i++) {
+      lo[i] = this.bin(Math.min(xs[a[i]], xs[b[i]])); hi[i] = this.bin(Math.max(xs[a[i]], xs[b[i]]))
+      for (let k = lo[i]; k <= hi[i]; k++) cnt[k + 1]++
+    }
+    for (let k = 0; k < this.nb; k++) cnt[k + 1] += cnt[k]
+    this.start = cnt.slice(); this.segs = new Int32Array(cnt[this.nb])
+    const fill = cnt.slice()
+    for (let i = 0; i < m; i++) for (let k = lo[i]; k <= hi[i]; k++) this.segs[fill[k]++] = i
+  }
+  bin(x: number) { return Math.min(this.nb - 1, Math.max(0, Math.floor((x - this.x0) / this.bw))) }
+}
+const INDEX_MIN = 48
+
+// distancia² del punto al segmento s (de a[s] a b[s])
+function seg2(x: Float64Array, y: Float64Array, a: number, b: number, px: number, py: number) {
+  const ax = x[a], ay = y[a], dx = x[b] - ax, dy = y[b] - ay, L2 = dx * dx + dy * dy
+  const t = L2 > 0 ? clamp(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1) : 0
+  const ex = px - ax - t * dx, ey = py - ay - t * dy
+  return ex * ex + ey * ey
+}
+function nearest2(ix: SegIndex, x: Float64Array, y: Float64Array, a: Int32Array, b: Int32Array, px: number, py: number) {
+  const b0 = ix.bin(px)
+  let best = Infinity
+  for (let k = 0; ; k++) {
+    const jl = b0 - k, jr = b0 + k
+    if (jl < 0 && jr >= ix.nb) break
+    let gap = Infinity
+    for (const j of k === 0 ? [b0] : [jl, jr]) {
+      if (j < 0 || j >= ix.nb) continue
+      const bx0 = ix.x0 + j * ix.bw, g = Math.max(0, bx0 - px, px - (bx0 + ix.bw))
+      gap = Math.min(gap, g)
+      if (g * g >= best) continue
+      for (let q = ix.start[j]; q < ix.start[j + 1]; q++) { const s = ix.segs[q], d2 = seg2(x, y, a[s], b[s], px, py); if (d2 < best) best = d2 }
+    }
+    if (gap * gap >= best) break
+  }
+  return best
+}
+
 // Polígono simple (no hace falta que sea convexo). Distancia con signo: negativa adentro.
 export class Poly {
   x: Float64Array; y: Float64Array; n: number
   bx0: number; by0: number; bx1: number; by1: number
+  private ix: SegIndex | null = null; private sa: Int32Array | null = null; private sb: Int32Array | null = null
   constructor(pts: Pt[]) {
     this.n = pts.length; this.x = new Float64Array(pts.map((p) => p[0])); this.y = new Float64Array(pts.map((p) => p[1]))
     this.bx0 = Math.min(...this.x); this.bx1 = Math.max(...this.x); this.by0 = Math.min(...this.y); this.by1 = Math.max(...this.y)
+    if (this.n > INDEX_MIN) {
+      this.sa = Int32Array.from({ length: this.n }, (_, i) => (i + this.n - 1) % this.n); this.sb = Int32Array.from({ length: this.n }, (_, i) => i)
+      this.ix = new SegIndex(this.x, this.sa, this.sb, this.bx0, this.bx1)
+    }
   }
   // fuera de la caja más un margen se devuelve la distancia a la caja (cota inferior, signo correcto)
   d(px: number, py: number, band = 1e9): number {
     const ox = Math.max(this.bx0 - px, px - this.bx1, 0), oy = Math.max(this.by0 - py, py - this.by1, 0)
     if (ox > band || oy > band) return Math.hypot(ox, oy)
     const { x, y, n } = this
+    if (this.ix && this.sa && this.sb) {
+      let inside = false
+      if (px >= this.bx0 && px <= this.bx1) {
+        const ix = this.ix, j = ix.bin(px)
+        for (let q = ix.start[j]; q < ix.start[j + 1]; q++) {
+          const s = ix.segs[q], a = this.sa[s], b = this.sb[s], ax = x[a], bx = x[b]
+          if ((ax <= px) !== (bx <= px) && py < y[a] + ((px - ax) * (y[b] - y[a])) / (bx - ax)) inside = !inside
+        }
+      }
+      const d = Math.sqrt(nearest2(this.ix, x, y, this.sa, this.sb, px, py))
+      return inside ? -d : d
+    }
     let best = Infinity, inside = false
     for (let i = 0, j = n - 1; i < n; j = i++) {
       const ax = x[j], ay = y[j], bx = x[i], by = y[i]
@@ -40,21 +107,22 @@ export class Poly {
 export class Line {
   x: Float64Array; y: Float64Array; n: number
   bx0: number; by0: number; bx1: number; by1: number
+  private ix: SegIndex | null = null; private sa: Int32Array | null = null; private sb: Int32Array | null = null
   constructor(pts: Pt[]) {
     this.n = pts.length; this.x = new Float64Array(pts.map((p) => p[0])); this.y = new Float64Array(pts.map((p) => p[1]))
     this.bx0 = Math.min(...this.x); this.bx1 = Math.max(...this.x); this.by0 = Math.min(...this.y); this.by1 = Math.max(...this.y)
+    if (this.n > INDEX_MIN) {
+      this.sa = Int32Array.from({ length: this.n - 1 }, (_, i) => i); this.sb = Int32Array.from({ length: this.n - 1 }, (_, i) => i + 1)
+      this.ix = new SegIndex(this.x, this.sa, this.sb, this.bx0, this.bx1)
+    }
   }
   d(px: number, py: number, band = 1e9): number {
     const ox = Math.max(this.bx0 - px, px - this.bx1, 0), oy = Math.max(this.by0 - py, py - this.by1, 0)
     if (ox > band || oy > band) return Math.hypot(ox, oy)
     const { x, y, n } = this
+    if (this.ix && this.sa && this.sb) return Math.sqrt(nearest2(this.ix, x, y, this.sa, this.sb, px, py))
     let best = Infinity
-    for (let i = 1; i < n; i++) {
-      const ax = x[i - 1], ay = y[i - 1], dx = x[i] - ax, dy = y[i] - ay, L2 = dx * dx + dy * dy
-      const t = L2 > 0 ? clamp(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1) : 0
-      const ex = px - ax - t * dx, ey = py - ay - t * dy, d2 = ex * ex + ey * ey
-      if (d2 < best) best = d2
-    }
+    for (let i = 1; i < n; i++) { const d2 = seg2(x, y, i - 1, i, px, py); if (d2 < best) best = d2 }
     return Math.sqrt(best)
   }
 }
