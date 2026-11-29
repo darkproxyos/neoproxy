@@ -409,10 +409,12 @@ export function gripField(D: Dims, nut: boolean): Fn3 {
     const collar = Math.max(secBig, x - xG0, xG0 - 7 - x, (secBig + x - xG0 + 1.2) / SQ2)
     body = Math.min(body, collar)
     const clawF = Math.max(t[4], az - 10, (t[4] + az - 10 + 2) / SQ2)
-    let f = Math.max(Math.min(body, clawF), -z)
-    // cuadriculado en las caras, y una ranura de acento a lo largo
-    if (u > 0.1 && u < 0.86 && Math.abs(Y) < a - 6 && Y < 3) f = Math.max(f, Math.min(f + 0.6, 0.55 - t[7]))
-    if (u > 0.04 && u < 0.95) f = Math.max(f, Math.min(f + 0.9, 0.8 - Math.abs(Y - 7)))
+    const outer = Math.min(body, clawF)
+    let f = Math.max(outer, -z)
+    // cuadriculado en las caras, y una ranura de acento a lo largo (medidos desde la superficie de afuera:
+    // antes se medían desde el campo entero y también rayaban la cara de corte)
+    if (u > 0.1 && u < 0.86 && Math.abs(Y) < a - 6 && Y < 3) f = Math.max(f, Math.min(outer + 0.6, 0.55 - t[7]))
+    if (u > 0.04 && u < 0.95) f = Math.max(f, Math.min(outer + 0.9, 0.8 - Math.abs(Y - 7)))
     f = Math.max(f, Math.min(D.tY + c - Math.abs(y), D.Th + c - z, x - (D.xT0 - c)))   // espiga
     f = Math.max(f, Math.min(D.rb - Math.hypot(t[5], z), -t[6]))                // bahía de la 18650
     f = Math.max(f, Math.min(9.4 + c - Math.abs(Y), 3.2 + c - z, x - (-215), -190 - x))      // módulo de carga
