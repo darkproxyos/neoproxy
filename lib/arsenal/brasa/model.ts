@@ -15,6 +15,7 @@
 
 import { Poly, Line, Group, textLines, offsetLine, type Pt } from '../sdf2'
 import type { Fn3 } from '../dc'
+import { cleanCal, holgurasDe, type Holguras } from '../holguras'
 
 export type Punta = 'tanto' | 'cuchillo'
 export type Estado = 0 | 1
@@ -25,6 +26,7 @@ export type Quality = 'vista' | 'exportar'
 export type BrasaOpts = {
   largo: number; ancho: number; punta: Punta; estado: Estado; luz: Luz
   material: Material; paleta: Paleta; maxPieza: number; quality: Quality
+  cal?: Holguras | null          // holguras medidas con la probeta (si no, las de la tabla por material)
 }
 export const DEFAULTS: BrasaOpts = { largo: 680, ancho: 72, punta: 'tanto', estado: 1, luz: 'roja', material: 'pla', paleta: 'grafito', maxPieza: 220, quality: 'vista' }
 
@@ -40,6 +42,7 @@ export function cleanOpts(o: Partial<BrasaOpts>): BrasaOpts {
     material: d.material === 'petgcf' ? 'petgcf' : 'pla',
     paleta: (['grafito', 'acero', 'hueso'] as const).includes(d.paleta) ? d.paleta : 'grafito',
     maxPieza: clamp(Math.round(d.maxPieza), 220, 320), quality: d.quality === 'exportar' ? 'exportar' : 'vista',
+    cal: cleanCal(d.cal),
   }
 }
 export const capacity = (B: number, w: number) => Math.max(B - 6, (B - 6) * SQ2 - w)
@@ -68,7 +71,8 @@ const shift = (pts: Pt[], dy: number): Pt[] => pts.map(([x, y]) => [x, y + dy] a
 
 export function derive(o: BrasaOpts) {
   const W = o.ancho, L = o.largo, yT = W / 2
-  const c = o.material === 'pla' ? 0.2 : 0.3
+  // holguras por función: c desliza (uniones, filo de luz, raíz, espiga, pistón, varilla), cF paso (tornillos)
+  const hol = holgurasDe(o.material, o.cal), c = hol.desliza, cP = hol.presion, cF = hol.paso
   const h = o.quality === 'exportar' ? 0.32 : 0.6
   const Th = 5.5, tE = 3.0, Tf = 10, bevW = 0.28 * W          // media hoja, media hoja junto al filo de luz, medio cuerpo
   const ti = 1.2, wI = 5, tg = 4, chW = 9, chD = 1.6 + c       // filo de luz: medio espesor, expuesto, lengüeta; canal del LED
@@ -152,7 +156,7 @@ export function derive(o: BrasaOpts) {
   const bridgeW = 6, bridgeTop = 2.4
 
   // varilla de 4 mm (carbono o acero): recta, entre la ventana y el canal del LED
-  const rr = 2 + c
+  const rr = 2 + c                            // la varilla va pegada en dos medias canaletas: encaje deslizante
   const xR0 = xF - 20, xR1 = Math.round(0.66 * L)
   const yRodAt = (x: number) => (yWinBot(Math.max(x, xF + 22)) + yEdge(x) + wI + tg + chW) / 2
   const rod = new Line([[xR0, yRodAt(xR0)], [xR1, yRodAt(xR1)]])
@@ -232,7 +236,7 @@ export function derive(o: BrasaOpts) {
   const tabsAt = (b: number, grow = 0) => [tab(b, tabY(b), Dd, 6 + 2 * grow, 10 + 2 * grow)]
 
   return {
-    o, W, L, yT, c, h, Th, tE, Tf, bevW, ti, wI, tg, chW, chD,
+    o, W, L, yT, c, cP, cF, hol, h, Th, tE, Tf, bevW, ti, wI, tg, chW, chD,
     xF, xM, xC, clipLen, yP, spine, ySpine, spineLine, clipLine, xI0, xI1, xtE, yEdge, edge, edgeLine, bodyEdgeLine, tipEdgeLine,
     outline, body, insert, chan, chEnd, wallOver, zTop, nI, iCuts, dW, window, yWinBot, bridges, bridgeW, bridgeTop, rr, xR0, xR1, rod, yRod,
     yPc, xW0, xW1, winP, studR, screws, xPort, wire, cuerpo, xFront, plates, PT, PR,
@@ -296,7 +300,7 @@ export function bladeField(D: Dims, side: Side, k: number, labels: boolean): Fn3
     f = Math.max(f, D.rr - Math.hypot(t[5], z))                                  // varilla
     f = Math.max(f, -t[6])                                                       // ventana del pistón
     f = Math.max(f, Math.min(D.studR + c - Math.hypot(t[7], z), -t[8]))         // cunas de los muñones
-    f = Math.max(f, 1.7 + c / 2 - t[9])                                          // tornillos
+    f = Math.max(f, 1.5 + D.cF - t[9])                                           // tornillos
     f = Math.max(f, 1.6 + c - Math.hypot(t[10], z))                              // cables
     if (t[11] < 2) f = Math.max(f, Math.min(GW - t[11], z - (zt - GD)))         // líneas y marcas grabadas
     if (t[12] < 2) f = Math.max(f, Math.min(LW - t[12], LD - z))                // rótulo en la cara de corte
@@ -331,7 +335,7 @@ export function cuerpoField(D: Dims, nut: boolean): Fn3 {
     f = Math.max(f, Math.min(-t[1], D.Th + c - z))                               // cavidad de la raíz (y del filo de luz)
     f = Math.max(f, -t[2], (z - D.Tf + 1.0 - t[2]) / SQ2)                        // ventana del pistón
     f = Math.max(f, Math.min(3.2 + c - Math.hypot(x - D.xPort, z), y - (D.yT - 2))) // salida de la manguera
-    f = Math.max(f, 1.7 + c / 2 - t[3])
+    f = Math.max(f, 1.5 + D.cF - t[3])
     if (nut) f = Math.max(f, Math.min(-t[4], z - (D.Tf - 2.8)))                  // tuercas
     else f = Math.max(f, Math.min(3.1 + c - t[3], z - (D.Tf - 3.4)))            // cabezas
     f = Math.max(f, Math.min(-t[5], z - (D.Tf - D.PR)))                          // asiento de las placas
@@ -416,7 +420,7 @@ export function gripField(D: Dims, nut: boolean): Fn3 {
     f = Math.max(f, Math.min(2.4 + c - Math.hypot(Y - yW, z), x - (D.xB1 - 4), D.xBtn + 2 - x))   // canal de cables
     f = Math.max(f, Math.min(3.2 + c - Math.hypot(x - D.xHose, z), Y - yW))                     // salida de la manguera
     f = Math.max(f, Math.min(3.5 + c / 2 - Math.hypot(x - D.xBtn, z), Y - yW))                  // botón
-    f = Math.max(f, 1.7 + c / 2 - t[8])
+    f = Math.max(f, 1.5 + D.cF - t[8])
     const ztop = b - 0.6
     if (nut) f = Math.max(f, Math.min(-t[9], z - (ztop - 3.0)))
     else f = Math.max(f, Math.min(3.1 + c - t[8], z - (ztop - 3.4)))

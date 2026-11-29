@@ -61,6 +61,7 @@ export const SITE_TREE: SiteNode = {
             { name: 'VÉRTICE', href: '/arsenal/espadas/vertice' },
             { name: 'KATANA CYBORG', href: '/katana' },
             { name: 'HISTORIA DE LA ESPADA', href: '/arsenal/espadas/historia' },
+            { name: 'PROBETA DE HOLGURAS', href: '/arsenal/espadas/probeta' },
           ],
         },
       ],
