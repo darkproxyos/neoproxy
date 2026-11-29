@@ -298,8 +298,8 @@ export default function EidosApp() {
           <H>VERIFICACIÓN Y BALANCE</H>
           {!v && <div style={{ fontSize: 11.5, color: FAINT }}>{busy ? 'Calculando piezas y midiendo encajes…' : '—'}</div>}
           {v && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 4 }}>
-              {[['MASA', `${v.balance.masaG} g`], ['BALANCE', `${v.balance.puntoMm} mm`], ['LASTRE', `${v.balance.lastreG} g`]].map(([k, x]) => (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 6, marginBottom: 4 }}>
+              {[['MASA', `${v.balance.masaG} g`], ['BALANCE', `${v.balance.puntoMm} mm`], ['LASTRE', `${v.balance.lastreG} g`], ['INERCIA', `${v.balance.dinamica.inerciaKgCm2} kg·cm²`], ['PERCUSIÓN', `${v.balance.dinamica.percusionMm} mm`]].map(([k, x]) => (
                 <div key={k} style={{ border: '1px solid #ffffff14', padding: '8px 10px' }}><div style={{ fontSize: 10, letterSpacing: 1.5, color: FAINT }}>{k}</div><div style={{ fontSize: 16, color: '#fff' }}>{x}</div></div>
               ))}
             </div>
@@ -336,7 +336,7 @@ function readme(json: string): string {
     for (const e of j.estados) { L.push(`  ${e.n} ${e.nombre} — ${e.idea}`); for (const a of e.agrega) L.push(`      + ${a}`) }
     L.push('', 'ELÉCTRICO')
     for (const x of j.electrico) L.push(`  · ${x}`)
-    if (j.balance) L.push('', `BALANCE: ${j.balance.masaG} g; ${j.balance.nota}.`)
+    if (j.balance) L.push('', `BALANCE: ${j.balance.masaG} g; ${j.balance.nota}.`, `DINÁMICA: inercia alrededor de la mano ${j.balance.dinamica.inerciaKgCm2} kg·cm²; centro de percusión a ${j.balance.dinamica.percusionMm} mm (${j.balance.dinamica.percusionPct} % de la hoja).`)
     L.push('', `Verificación: ${j.verificacion?.ok ? 'todo encaja' : 'revisar'}`)
     for (const c of j.verificacion?.comprobaciones ?? []) L.push(`  ${c.ok ? '[ok]' : '[!!]'} ${c.name} — ${c.detail}`)
     return L.join('\n') + '\n'
