@@ -10,6 +10,29 @@ export type Modelo = {
 
 export const MODELOS: Modelo[] = [
   {
+    codigo: 'NPX-04', nombre: 'BRASA', href: '/arsenal/espadas/brasa', tipo: 'La espada de Genos · herramienta industrial de un filo',
+    estado: 'imprimible', version: '1.0', imagen: '/arsenal/npx-04-brasa.jpg', acento: '#ff4d5e',
+    resumen: 'Lomo escalonado, un filo de luz translúcido encastrado e iluminado desde atrás, un cuerpo atornillado con un pistón a la vista, una manguera que lleva los cables y un pomo de garra que protege el USB-C. Cada detalle que parece decoración tiene una función. Con visor físico: metal, desgaste y reflejos de estudio.',
+    ficha: [
+      ['Largo', '~1 m (hoja de 560 a 900 mm)'],
+      ['Piezas', '21 archivos, sin soportes; cama mínima de 220 mm'],
+      ['Luz', 'tira LED lateral de 5 V detrás del filo, 18650 en el mango, carga USB-C'],
+      ['Herrajes', 'varilla de 4 mm, 7 tornillos M3, manguera de silicona de 6 mm'],
+      ['Puntas', 'tanto facetada, cuchillo curva'],
+    ],
+    bitacora: [{
+      v: '1.0', fecha: '2026-11-29', titulo: 'Primera versión: de una referencia a una pieza que se arma',
+      cambios: [
+        'Diseño a partir del lenguaje de una imagen de referencia: cada rasgo traducido a una función y a una forma imprimible.',
+        'Filo de luz: tira translúcida con lengüeta en una ranura entre las láminas y un canal para una tira LED lateral; el canal termina donde la punta le dejaría menos de 1,2 mm de pared.',
+        'Ventana bajo el lomo con puentes rebajados: desde afuera es una ranura larga y cada tramo queda de una pieza.',
+        'Cuerpo de dos mitades que encierra la raíz, con pistón atrapado en cunas, placas de color y 4 tornillos M3 reales.',
+        'Mango ergonómico con apoyos para los dedos, cuadriculado, bahía de 18650 y garra que protege el puerto de carga.',
+        'Visor nuevo (PBR): metal y rugosidad, desgaste generado, reflejos de estudio, resplandor y tonemapping.',
+      ],
+    }],
+  },
+  {
     codigo: 'NPX-03', nombre: 'EIDOS', href: '/arsenal/espadas/eidos', tipo: 'La espada de Prototype · concepto ontológico',
     estado: 'imprimible', version: '1.0', imagen: '/arsenal/npx-03-eidos.jpg', acento: '#b98cff',
     resumen: 'Forma antes que materia. Cada parte es el residuo de un agente: hoja de dos rieles (Genos), cisura con un núcleo translúcido (Trickster), halo atornillado con un ojo (Metatron), mango de doble hélice (Snake), pomo Δ (D). Se imprime hoy en PLA con todos sus puertos y crece por estados sin reimprimirse.',
@@ -85,6 +108,7 @@ export const EN_EL_TALLER: { titulo: string; texto: string }[] = [
   { titulo: 'Impresión de prueba de la v2', texto: 'Imprimir una VÉRTICE completa, medir cada encaje con calibre y ajustar holguras y espesores en la 2.1 con lo que se mida, no con lo que se supone.' },
   { titulo: 'Vaina', texto: 'Una vaina impresa en tramos para cada modelo, con cierre magnético y un enganche para la espalda.' },
   { titulo: 'Dial que enciende', texto: 'Que girar el dial del reactor encienda el LED: un interruptor rotativo dentro del compartimento de la guarda.' },
+  { titulo: 'BRASA 1.1', texto: 'Calcomanías y textos pintados como los de la referencia, mango en TPU y una versión de la garra que se imprime aparte en otro color.' },
   { titulo: 'EIDOS despierta', texto: 'Llevar una EIDOS impresa al estado 1 y 2 de verdad: fibra en los túneles, ESP32-C3 con IMU en la cámara del ojo, y el código que hace reaccionar la luz al gesto.' },
   { titulo: 'Exhibidor', texto: 'Un soporte de pared o de mesa que se imprime aparte y toma la espada por la guarda.' },
 ]
