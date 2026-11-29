@@ -22,6 +22,7 @@
 
 import { Poly, Line, Group, textLines, type Pt } from '../sdf2'
 import type { Fn3 } from '../dc'
+import { cleanCal, holgurasDe, type Holguras } from '../holguras'
 
 export type Punta = 'ojival' | 'aguja'
 export type Estado = 0 | 1 | 2 | 3
@@ -31,6 +32,7 @@ export type Quality = 'vista' | 'exportar'
 export type EidosOpts = {
   largo: number; ancho: number; punta: Punta; costillas: number; estado: Estado
   material: Material; paleta: Paleta; maxPieza: number; quality: Quality
+  cal?: Holguras | null          // holguras medidas con la probeta (si no, las de la tabla por material)
 }
 export const DEFAULTS: EidosOpts = { largo: 780, ancho: 54, punta: 'ojival', costillas: 13, estado: 0, material: 'pla', paleta: 'canon', maxPieza: 220, quality: 'vista' }
 
@@ -46,6 +48,7 @@ export function cleanOpts(o: Partial<EidosOpts>): EidosOpts {
     material: (['pla', 'petgcf', 'resina'] as const).includes(d.material) ? d.material : 'pla',
     paleta: (['canon', 'sombra', 'hueso'] as const).includes(d.paleta) ? d.paleta : 'canon',
     maxPieza: clamp(Math.round(d.maxPieza), 160, 320), quality: d.quality === 'exportar' ? 'exportar' : 'vista',
+    cal: cleanCal(d.cal),
   }
 }
 export const capacity = (B: number, w: number) => Math.max(B - 6, (B - 6) * SQ2 - w)
@@ -81,7 +84,8 @@ function morse(text: string, x0: number, x1: number, y: number): Line[] {
 
 export function derive(o: EidosOpts) {
   const W = o.ancho, L = o.largo, w0 = W / 2, w1 = 0.74 * w0
-  const c = o.material === 'pla' ? 0.2 : o.material === 'petgcf' ? 0.3 : 0.12
+  // holguras por función: c desliza (uniones, núcleo, espiga, varillas), cP presión (ojo, tapa del cartucho), cF paso (fibra, tornillos)
+  const hol = holgurasDe(o.material, o.cal), c = hol.desliza, cP = hol.presion, cF = hol.paso
   const h = o.quality === 'exportar' ? 0.4 : 0.7
   const Th = clamp(0.08 * W, 3.9, 5.0), e = 0.6, bev = 0.34 * w0
 
@@ -112,12 +116,12 @@ export function derive(o: EidosOpts) {
   const sAt = (x: number) => s0 + ((s1 - s0) * clamp((x - xs0) / (xs1 - xs0), 0, 1))
   const slot = new Poly([[xs0 - 1.3 * s0, 0], [xs0, -s0], [xs1, -s1], [xs1 + 2.4 * s1, 0], [xs1, s1], [xs0, s0]])
   const ti = 2.0, mouth = 1.2                 // núcleo de 2 mm; entra 1,2 mm en cada riel
-  const rf = 1.6 + c                          // túnel para fibra de 3 mm (y para la mitad del núcleo)
+  const rf = 1.5 + cF                         // túnel para fibra de 3 mm
   const tunOff = mouth + rf                   // eje del túnel, desde el borde de la cisura
   const tunnelPts = (sg: 1 | -1): Pt[] => [[xs1 - 14, sg * (s1 + tunOff)], [xs0, sg * (s0 + tunOff)], [xh + Rh - 7, sg * (s0 + tunOff)]]
   const tunnels = [new Line(tunnelPts(1)), new Line(tunnelPts(-1))]
   // varillas de 4 mm (bambú en el estado 0, carbono en el 3)
-  const rr = 2 + (o.material === 'resina' ? 0.1 : c)
+  const rr = 2 + c                            // la varilla va pegada en dos medias canaletas: encaje deslizante
   const rodOff = tunOff + rf + 1.4 + rr
   // la varilla corre bajo la parte plana: termina donde el bisel le dejaría menos de 1,2 mm encima
   const dMin = (bev * (rr + 1.2 - e)) / (Th - e)
@@ -178,7 +182,7 @@ export function derive(o: EidosOpts) {
   const signal = new Group(morse('EIDOS PROTOTYPE', xs0 + 6, xs1 - 6, 0))
 
   return {
-    o, W, L, w0, w1, c, h, Th, e, bev, Rh, xh, Ro, rw, Ri, Gz, Zring, Zbar, Zspk, tY,
+    o, W, L, w0, w1, c, cP, cF, hol, h, Th, e, bev, Rh, xh, Ro, rw, Ri, Gz, Zring, Zbar, Zspk, tY,
     tl, xt, top, halfW, silhouette, edgeLine, xs0, xs1, s0, s1, sAt, slot, ti, mouth, rf, tunOff, tunnels, tunnelPts,
     rr, rodOff, rods, rodX0, rodX1, rodLen, ribX, ribW, ribZ0, ribs,
     Rg, Lgw, xGf, xEnd, xT0, rb, bayLen, xP, Lp, x0P, pitch, gd, screwG,
@@ -231,7 +235,7 @@ export function bladeField(D: Dims, side: Side, k: number, labels: boolean): Fn3
     f = Math.max(f, Math.min(D.mouth - t[1], D.ti / 2 + D.c - z))                // boca del núcleo
     f = Math.max(f, D.rf - Math.hypot(t[3], z))                                  // túnel de la fibra
     f = Math.max(f, D.rr - Math.hypot(t[4], z))                                  // canal de la varilla
-    f = Math.max(f, 1.7 + D.c - t[7])                                            // perno del mango (pasa por la espiga)
+    f = Math.max(f, 1.5 + D.cF - t[7])                                           // perno del mango (pasa por la espiga)
     if (t[6] < 2) f = Math.max(f, Math.min(LW - t[6], LD - z))                  // rótulo en la cara de corte
     // costillas: puentes sobre la cisura, por encima del plano del núcleo
     const rib = Math.max(t[5], D.ribZ0 - z, z - D.Th + 0.4, (t[5] + z - D.Th + 0.4 + 0.8) / SQ2)
@@ -262,7 +266,7 @@ export function guardGeom(D: Dims) {
   const rS = (D.Rh + D.Ri) / 2
   const spokes = angles.map((a) => new Line([[D.xh + (D.Rh - 2) * Math.cos(a), (D.Rh - 2) * Math.sin(a)], [D.xh + (D.Ri + 2) * Math.cos(a), (D.Ri + 2) * Math.sin(a)]]))
   const screws: Pt[] = angles.map((a) => [D.xh + rS * Math.cos(a), rS * Math.sin(a)])
-  const rCh = Math.min(D.Rh - 3.6, 20), Rrec = 16 + D.c
+  const rCh = Math.min(D.Rh - 3.6, 20), Rrec = 16 + D.cP
   return { spokes: new Group(spokes), screws, rCh, Rrec, xBar0: D.xh - D.Ro - 3 }
 }
 
@@ -291,7 +295,7 @@ export function guardField(D: Dims, nut: boolean): Fn3 {
     f = Math.max(f, Math.min(rch - t[0], D.Gz - 2 - z))
     f = Math.max(f, Math.min(G.Rrec - t[0], z - (D.Gz - 2)))                     // asiento del ojo
     f = Math.max(f, D.rf - Math.hypot(t[5], z))                                  // túneles de la fibra hasta la cámara
-    f = Math.max(f, 1.7 + c / 2 - t[6])                                          // tornillos M3
+    f = Math.max(f, 1.5 + D.cF - t[6])                                           // tornillos M3
     if (nut) f = Math.max(f, Math.min(-t[7], z - (D.Zspk - 2.6)))                // tuerca (lámina B)
     else f = Math.max(f, Math.min(3.1 + c - t[6], z - (D.Zspk - 3.2)))           // cabeza (lámina A)
     return f
@@ -335,7 +339,7 @@ export function gripField(D: Dims, nut: boolean): Fn3 {
     f = Math.max(f, Math.min(2.6 - r, D.xT0 + 2 - x))                                    // canal de cables
     for (const [sx, sy] of D.screwG) {
       const d = Math.hypot(x - sx, y - sy)
-      f = Math.max(f, 1.7 + c / 2 - d)
+      f = Math.max(f, 1.5 + D.cF - d)
       const ztop = Math.sqrt(Math.max(0, D.Rg * D.Rg - sy * sy))
       if (nut) f = Math.max(f, Math.min(-hex(y - sy, x - sx), z - (ztop - 3.4)))
       else f = Math.max(f, Math.min(3.1 + c - d, z - (ztop - 3.6)))

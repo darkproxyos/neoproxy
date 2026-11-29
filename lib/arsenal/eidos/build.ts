@@ -122,7 +122,7 @@ export function specs(optsIn: Partial<EidosOpts>): { D: Dims; list: Spec[] } {
   list.push({
     key: 'cartucho-tapa', name: 'Cartucho de lastre (tapa)', group: 'cartucho', side: null, from: 0, rot: LID_ROT, explode: [-1.5, -1.6, 0], print: { file: file('cartucho-tapa'), count: 1 },
     note: 'plana abajo; entra a presión en el vaso', cost: 20, field: () => null,
-    build: () => { const raw = dcMesh(cartLidField(D.c), [-CART.r - pad, -CART.r - pad, -pad], [CART.r + pad, CART.r + pad, 6 + pad], h); const m = simplify(raw, tol); return { mesh: toBay(m, true), raw: toBay(raw, true) } },
+    build: () => { const raw = dcMesh(cartLidField(D.cP), [-CART.r - pad, -CART.r - pad, -pad], [CART.r + pad, CART.r + pad, 6 + pad], h); const m = simplify(raw, tol); return { mesh: toBay(m, true), raw: toBay(raw, true) } },
   })
   // ---- órganos que no se imprimen (según el estado)
   list.push({
@@ -244,8 +244,8 @@ export function verify(b: Built): Verification {
   checks.push({ name: 'Espiga, mango y pomo calzan', ok: okGap(tg) && okGap(gg) && gp >= c / 2 - tol, detail: `espiga ↔ mango ${tg.toFixed(2)} mm, mango ↔ halo ${gg.toFixed(2)} mm, espiga del pomo ↔ bahía ${gp.toFixed(2)} mm (justa, con anillo tórico)` })
   // ojo en su asiento
   const ol = minField(R('ojo-A'), (_x, _y, z) => z > D.Gz - 2 + 0.3, F('guarda-A')), of = minField(R('ojo-A'), () => true, F('guarda-A'))
-  clear('ojo ↔ asiento', ol, c)
-  checks.push({ name: 'El ojo entra en su asiento', ok: okGap(ol) && of >= -tol, detail: `holgura lateral ${ol.toFixed(2)} mm; apoya en el reborde (${Math.max(0, -of).toFixed(2)} mm de roce)` })
+  clear('ojo ↔ asiento (presión)', ol, D.cP)
+  checks.push({ name: 'El ojo entra en su asiento a presión', ok: ol >= D.cP - tol && of >= -tol, detail: `holgura lateral ${ol.toFixed(2)} mm (se pide ${D.cP} mm${mg}); apoya en el reborde (${Math.max(0, -of).toFixed(2)} mm de roce)` })
   // cartucho en la bahía
   const cartGap = D.rb - CART.r
   checks.push({ name: 'El cartucho (o una 18650) entra en la bahía', ok: cartGap >= 0.3, detail: `bahía de Ø${(2 * D.rb).toFixed(1)} mm × ${D.bayLen} mm; cartucho y 18650 de Ø${2 * CART.r}–18,5 mm × 65 mm` })

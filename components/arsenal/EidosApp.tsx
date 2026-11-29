@@ -2,16 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import type { VCmd, VMsg, PartMsg } from '@/lib/arsenal/eidos/worker'
 import { specs, PALETAS, ESTADOS, coreSvg, type Verification, type Spec } from '@/lib/arsenal/eidos/build'
 import { DEFAULTS, type EidosOpts, type Dims, type Estado } from '@/lib/arsenal/eidos/model'
 import { zipStore } from '@/lib/antesis/zip'
+import { leerCalibraciones } from '@/lib/arsenal/holguras'
 import type { SwordViewerApi, Finish } from './SwordViewer'
 
 const SwordViewer = dynamic(() => import('./SwordViewer'), { ssr: false })
 
 const mono = "'Space Mono', monospace"
 const AMBER = '#e0b070', GREEN = '#7cf0b0', RED = '#ff7a7a', DIM = '#8fa8c4', FAINT = '#6f86a3', VIOLET = '#b98cff'
+const mmc = (v: number) => v.toFixed(2).replace('.', ',')
 const card: React.CSSProperties = { background: '#080c12', border: '1px solid #ffffff12', padding: '14px 16px' }
 
 function Chip({ on, onClick, children, color = VIOLET }: { on: boolean; onClick: () => void; children: React.ReactNode; color?: string }) {
@@ -169,6 +172,12 @@ export default function EidosApp() {
   useEffect(() => { api.current?.setLines(lines) }, [lines])
   useEffect(() => { api.current?.setSpin(spin) }, [spin])
 
+  // holguras calibradas con la probeta para este material (se guardan en el navegador)
+  useEffect(() => {
+    const c = leerCalibraciones()[o.material]
+    setO((p) => ({ ...p, cal: c ? { desliza: c.desliza, presion: c.presion, paso: c.paso } : null })) // eslint-disable-line react-hooks/set-state-in-effect -- localStorage solo existe en el cliente
+  }, [o.material])
+
   const set = <K extends keyof EidosOpts>(k: K, val: EidosOpts[K]) => setO((p) => ({ ...p, [k]: val }))
   const toggleGroup = (g: string) => {
     const on = hidden.includes(g)
@@ -263,7 +272,7 @@ export default function EidosApp() {
               {[180, 220, 256, 300].map((b) => <Chip key={b} on={o.maxPieza === b} onClick={() => set('maxPieza', b)}>{b} mm</Chip>)}
             </div>
           </div>
-          <p style={{ fontSize: 11, lineHeight: 1.8, color: FAINT, margin: 0 }}>Holgura de los encajes: {o.material === 'pla' ? '0,2 mm (PLA)' : o.material === 'petgcf' ? '0,3 mm (PETG-CF: es rígido y se astilla si entra forzado)' : '0,12 mm (resina)'}.</p>
+          <p style={{ fontSize: 11, lineHeight: 1.8, color: FAINT, margin: 0 }}>Holguras {D.hol.fuente === 'calibrada' ? <b style={{ color: GREEN, fontWeight: 400 }}>calibradas con tu probeta</b> : 'por defecto'}: desliza {mmc(D.c)} · presión {mmc(D.cP)} · paso {mmc(D.cF)} mm. <Link href="/arsenal/espadas/probeta" style={{ color: AMBER }}>{D.hol.fuente === 'calibrada' ? 'Recalibrar' : 'Medir las de tu impresora'} →</Link> PETG-CF es rígido: se astilla si entra forzado.</p>
         </section>
 
         <section style={{ ...card, display: 'grid', gap: 8 }}>
