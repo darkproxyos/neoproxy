@@ -4,6 +4,7 @@ import { dcMesh, dcLog, type Fn3 } from '../dc'
 import { simplify } from '../qem'
 import { meshStats } from '../../antesis/check'
 import { cero, momentosMalla, sumaMalla, sumaPunto, sumaBarra, dinamica, type Dinamica } from '../dinamica'
+import { huella, ORIGEN, filamento } from '../traza'
 import { mirrorZ, orient, size, fitsBed, minField, tube, RX180, AXIS_UP_X, translate, type Mesh, type Rot } from '../mesh'
 import { cleanOpts, derive, bladeField, insertField, cuerpoField, plateField, pistonField, gripField, bladeTop, type Dims, type BrasaOpts, type Side } from './model'
 
@@ -167,6 +168,9 @@ export type Verification = {
   balance: Balance
 }
 const r2 = (v: number) => Math.round(v * 100) / 100
+// densidad (g/cm³) y fracción sólida supuesta de cada pieza (3 perímetros y giroide de ~20 %)
+const DENS = { pla: 1.24, petgcf: 1.3 } as const
+const FILL: Partial<Record<Role, number>> = { hoja: 0.6, filo: 1, cuerpo: 0.5, placa: 1, piston: 0.7, mango: 0.45 }
 const LOOSE_MM3 = 0.5   // por debajo, astillas del mallado en aristas finas, no partes del diseño
 
 export function verify(b: Built): Verification {
@@ -259,8 +263,7 @@ export function verify(b: Built): Verification {
   checks.push({ name: 'Filo romo (pieza de exhibición)', ok: tipT >= 1.0, detail: `el filo de luz mide ${(2 * D.ti).toFixed(1)} mm de espesor; la punta, ${tipT.toFixed(1)} mm` })
 
   // balance: centro de masa medido desde la cara de atrás del cuerpo (donde apoya la mano)
-  const dens = opts.material === 'petgcf' ? 1.3 : 1.24
-  const fill: Partial<Record<Role, number>> = { hoja: 0.6, filo: 1, cuerpo: 0.5, placa: 1, piston: 0.7, mango: 0.45 }   // relleno giroide de ~20 %
+  const dens = DENS[opts.material], fill = FILL
   const S = cero()
   for (const p of b.parts) {
     if (!p.print || !fill[p.group]) continue
@@ -308,7 +311,17 @@ export function paramsJson(b: Built, v: Verification | null) {
   const printed = b.parts.filter((p) => p.print)
   return {
     proyecto: 'NeoProxy · Arsenal · NPX-04 BRASA — la espada de Genos',
-    version: '1.0',
+    version: '1.1',
+    generador: { url: 'https://neoproxy.art/arsenal/espadas/brasa', version: '1.1', huella: huella(opts), fecha: new Date().toISOString().slice(0, 10) },
+    origenDeLosDatos: ORIGEN,
+    holguras: { deslizaMm: D.c, presionMm: D.cP, pasoMm: D.cF, fuente: D.hol.fuente, donde: { desliza: 'colas de milano, filo de luz, raíz en el cuerpo, espiga, pistón, placas, varilla', paso: 'tornillos M3' } },
+    laminador: {
+      capaMm: 0.2, boquillaMm: 0.4,
+      supuesto: 'las masas suponen estas fracciones sólidas; con otro relleno cambian el balance y la inercia',
+      fraccionSolida: FILL,
+      receta: '3 perímetros y giroide del 20 % en todo; filo de luz y placas macizos (son finos); sin soportes; el pistón con borde (brim)',
+    },
+    filamento: v ? filamento(printed.map((p) => ({ group: p.group, print: p.print, volumeCm3: v.parts.find((q) => q.key === p.key)?.volumeCm3 ?? 0 })), DENS[opts.material], FILL as Record<string, number>) : null,
     aviso: 'Pieza de exhibición: filo romo (la tira de luz es el filo). No es un arma.',
     medidas: { largoHojaMm: D.L, anchoMm: D.W, largoTotalMm: Math.round(D.L - (D.xG1 - 43)), espesorHojaMm: 2 * D.Th, espesorCuerpoMm: 2 * D.Tf, holguraMm: D.c, resolucionMm: D.h, punta: opts.punta },
     laminas: { tramosPorLamina: D.bA.length - 1, uniones: { A: D.bA.slice(1, -1).map((x) => Math.round(x)), B: D.bB.slice(1, -1).map((x) => Math.round(x)) } },
