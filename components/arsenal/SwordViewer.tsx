@@ -7,7 +7,8 @@
 import { useEffect, useRef } from 'react'
 import {
   Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Color3, Color4, StandardMaterial, Mesh, VertexData,
-  TransformNode, GlowLayer, MeshBuilder, LinesMesh,
+  TransformNode, GlowLayer, MeshBuilder, LinesMesh, PBRMaterial, RawCubeTexture, DynamicTexture, DefaultRenderingPipeline,
+  ImageProcessingConfiguration, Constants, Texture,
 } from '@babylonjs/core'
 import { tuneOrbitCamera, zoomBy } from '@/components/viewer/orbit'
 import ZoomControls from '@/components/viewer/ZoomControls'
@@ -32,7 +33,7 @@ export type SwordViewerApi = {
   setGlowGroups(groups: string[]): void
   snapshot(): string
 }
-export type Finish = { spec: number; pow: number; emis: number; alpha?: number }
+export type Finish = { spec: number; pow: number; emis: number; alpha?: number; metal?: number; rough?: number; wear?: boolean }
 
 // brillo y dureza de cada material
 const FINISH: Record<string, Finish> = {
@@ -41,9 +42,66 @@ const FINISH: Record<string, Finish> = {
   dial: { spec: 0.7, pow: 80, emis: 0.35 }, manguera: { spec: 0.35, pow: 30, emis: 0.02 }, varilla: { spec: 0.7, pow: 70, emis: 0.02 },
 }
 
+// Estudio para los reflejos del modo PBR: un cubo de 64 px por cara dibujado acá (sin descargas):
+// un softbox arriba, dos tiras verticales a los lados y un degradé de oscuro a gris.
+function studioCube(scene: Scene): RawCubeTexture {
+  const S = 64, faces: Uint8Array[] = []
+  for (let f = 0; f < 6; f++) {
+    const d = new Uint8Array(S * S * 4)
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const v = j / (S - 1)
+      let L = f === 2 ? 120 : f === 3 ? 22 : 150 - 115 * v
+      if (f === 2 && Math.abs(i - S / 2) < S * 0.36 && Math.abs(j - S / 2) < S * 0.26) L = 255
+      if (f === 0 && i > 36 && i < 52 && j > 4 && j < 60) L = 255
+      if (f === 5 && i > 10 && i < 22 && j > 6 && j < 58) L = 240
+      if (f === 4 && i > 14 && i < 50 && j > 6 && j < 36) L = 200
+      if (f === 1 && i > 26 && i < 38 && j > 10 && j < 54) L = 170
+      const o = 4 * (j * S + i)
+      d[o] = L; d[o + 1] = L; d[o + 2] = Math.min(255, L * 1.04); d[o + 3] = 255
+    }
+    faces.push(d)
+  }
+  const t = new RawCubeTexture(scene, faces, S, Constants.TEXTUREFORMAT_RGBA, Constants.TEXTURETYPE_UNSIGNED_BYTE, true)
+  t.lodGenerationScale = 0.8
+  return t
+}
+// desgaste de metal: cepillado a lo largo, manchas y rayones (determinista, sin descargas)
+function wearTextures(scene: Scene): { albedo: DynamicTexture; mr: DynamicTexture } {
+  let seed = 7
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  const N = 512
+  const albedo = new DynamicTexture('wear-a', N, scene, true), mr = new DynamicTexture('wear-mr', N, scene, true)
+  const a = albedo.getContext() as CanvasRenderingContext2D, m = mr.getContext() as CanvasRenderingContext2D
+  a.fillStyle = '#e4e4e4'; a.fillRect(0, 0, N, N)
+  m.fillStyle = 'rgb(0,215,255)'; m.fillRect(0, 0, N, N)
+  for (let k = 0; k < 2600; k++) {
+    const y = rnd() * N, x = rnd() * N, len = 20 + rnd() * 220, dark = rnd() < 0.5
+    a.strokeStyle = dark ? `rgba(0,0,0,${0.03 + rnd() * 0.07})` : `rgba(255,255,255,${0.04 + rnd() * 0.08})`
+    a.lineWidth = 1; a.beginPath(); a.moveTo(x, y); a.lineTo(x + len, y + (rnd() - 0.5) * 2); a.stroke()
+  }
+  for (let k = 0; k < 140; k++) {
+    const x = rnd() * N, y = rnd() * N, r = 10 + rnd() * 60
+    const ga = a.createRadialGradient(x, y, 0, x, y, r); ga.addColorStop(0, `rgba(0,0,0,${0.04 + rnd() * 0.08})`); ga.addColorStop(1, 'rgba(0,0,0,0)')
+    a.fillStyle = ga; a.fillRect(x - r, y - r, 2 * r, 2 * r)
+    const g = 150 + Math.round(rnd() * 100), gm = m.createRadialGradient(x, y, 0, x, y, r); gm.addColorStop(0, `rgba(0,${g},255,0.6)`); gm.addColorStop(1, 'rgba(0,215,255,0)')
+    m.fillStyle = gm; m.fillRect(x - r, y - r, 2 * r, 2 * r)
+  }
+  for (let k = 0; k < 220; k++) {
+    const x = rnd() * N, y = rnd() * N, th = rnd() * Math.PI, len = 4 + rnd() * 34
+    a.strokeStyle = `rgba(255,255,255,${0.15 + rnd() * 0.25})`; a.lineWidth = 0.8
+    a.beginPath(); a.moveTo(x, y); a.lineTo(x + Math.cos(th) * len, y + Math.sin(th) * len); a.stroke()
+    m.strokeStyle = 'rgba(0,120,255,0.8)'; m.lineWidth = 1
+    m.beginPath(); m.moveTo(x, y); m.lineTo(x + Math.cos(th) * len, y + Math.sin(th) * len); m.stroke()
+  }
+  albedo.update(); mr.update()
+  for (const t of [albedo, mr]) { t.wrapU = Texture.WRAP_ADDRESSMODE; t.wrapV = Texture.WRAP_ADDRESSMODE }
+  return { albedo, mr }
+}
+
 // finish: acabados propios de un modelo (se suman a los de siempre); glowGroups: grupos que brillan enteros
-export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3, finish }: { onReady: (api: SwordViewerApi | null) => void; initialAlpha?: number; finish?: Record<string, Finish> }) {
-  const finishRef = useRef(finish)
+// look 'pbr': metal y rugosidad físicos, reflejos de estudio, desgaste, bloom y tonemapping
+export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3, finish, look = 'clasico' }: { onReady: (api: SwordViewerApi | null) => void; initialAlpha?: number; finish?: Record<string, Finish>; look?: 'clasico' | 'pbr' }) {
+  const finishRef = useRef(finish), lookRef = useRef(look)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const apiRef = useRef<SwordViewerApi | null>(null)
   const readyRef = useRef(onReady)
@@ -63,29 +121,51 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3,
     cam.attachControl(canvas, true)
     cam.useAutoRotationBehavior = true
     if (cam.autoRotationBehavior) { cam.autoRotationBehavior.idleRotationSpeed = 0.08; cam.autoRotationBehavior.idleRotationWaitTime = 3000 }
-    const hemi = new HemisphericLight('h', new Vector3(0.1, 1, 0.25), scene); hemi.intensity = 0.42; hemi.groundColor = new Color3(0.07, 0.08, 0.12)
-    const key = new DirectionalLight('k', new Vector3(-0.35, -0.75, -0.55), scene); key.intensity = 0.78
-    const rim = new DirectionalLight('r', new Vector3(0.7, 0.25, 0.6), scene); rim.intensity = 0.45; rim.diffuse = new Color3(0.65, 0.8, 1)
-    const fill = new DirectionalLight('f', new Vector3(0.15, -0.35, 1), scene); fill.intensity = 0.22
+    const pbr = lookRef.current === 'pbr'
+    const hemi = new HemisphericLight('h', new Vector3(0.1, 1, 0.25), scene); hemi.intensity = pbr ? 0.25 : 0.42; hemi.groundColor = new Color3(0.07, 0.08, 0.12)
+    const key = new DirectionalLight('k', new Vector3(-0.35, -0.75, -0.55), scene); key.intensity = pbr ? 2.4 : 0.78
+    const rim = new DirectionalLight('r', new Vector3(0.7, 0.25, 0.6), scene); rim.intensity = pbr ? 1.6 : 0.45; rim.diffuse = new Color3(0.65, 0.8, 1)
+    const fill = new DirectionalLight('f', new Vector3(0.15, -0.35, 1), scene); fill.intensity = pbr ? 0.7 : 0.22
+    let wear: { albedo: DynamicTexture; mr: DynamicTexture } | null = null
+    if (pbr) {
+      scene.environmentTexture = studioCube(scene); scene.environmentIntensity = 1.3
+      wear = wearTextures(scene)
+      const ip = scene.imageProcessingConfiguration
+      ip.toneMappingEnabled = true; ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES; ip.exposure = 1.45; ip.contrast = 1.3
+      const pp = new DefaultRenderingPipeline('pp', true, scene, [cam])
+      pp.samples = 4; pp.fxaaEnabled = true
+      pp.bloomEnabled = true; pp.bloomThreshold = 0.82; pp.bloomWeight = 0.38; pp.bloomKernel = 64; pp.bloomScale = 0.5
+    }
     const glow = new GlowLayer('glow', scene, { blurKernelSize: 18 }); glow.intensity = 0.7
     // brillan solo la fibra y el dial; las demás piezas entran negras al mapa de brillo, así lo tapan
     const glowing = new Set<Mesh>(), groupOf = new Map<Mesh, string>()
     let glowGroups = new Set<string>(['dial'])
     glow.customEmissiveColorSelector = (mesh, _sub, material, result) => {
       const on = glowing.has(mesh as Mesh) || glowGroups.has(groupOf.get(mesh as Mesh) ?? '')
-      if (on && glowOn) { const e = (material as StandardMaterial).emissiveColor; result.set(e.r, e.g, e.b, 1) }
+      if (on && glowOn) { const e = (material as unknown as { emissiveColor: Color3 }).emissiveColor; result.set(e.r, e.g, e.b, 1) }
       else result.set(0, 0, 0, 0)
     }
     const fin = (g: string): Finish => finishRef.current?.[g] ?? FINISH[g] ?? FINISH.nucleo
 
     let palette: Palette = {}
-    const mats = new Map<string, StandardMaterial>()
+    const mats = new Map<string, StandardMaterial | PBRMaterial>()
     const mat = (group: string) => {
       let m = mats.get(group)
       if (!m) {
-        m = new StandardMaterial(`m-${group}`, scene)
         const f = fin(group)
-        m.specularColor = new Color3(f.spec, f.spec, f.spec * 1.04); m.specularPower = f.pow
+        if (pbr) {
+          const p = new PBRMaterial(`m-${group}`, scene)
+          p.metallic = f.metal ?? (f.spec > 0.5 ? 0.85 : 0.1); p.roughness = f.rough ?? Math.max(0.12, 1 - f.pow / 140)
+          if (wear && f.wear !== false) {
+            p.albedoTexture = wear.albedo; p.metallicTexture = wear.mr
+            p.useRoughnessFromMetallicTextureGreen = true; p.useMetallnessFromMetallicTextureBlue = true; p.useRoughnessFromMetallicTextureAlpha = false
+          }
+          m = p
+        } else {
+          const st = new StandardMaterial(`m-${group}`, scene)
+          st.specularColor = new Color3(f.spec, f.spec, f.spec * 1.04); st.specularPower = f.pow
+          m = st
+        }
         if (f.alpha !== undefined && f.alpha < 1) { m.alpha = f.alpha; m.backFaceCulling = false }
         mats.set(group, m)
       }
@@ -97,8 +177,13 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3,
     const paint = () => {
       for (const [g, m] of mats) {
         const c = Color3.FromHexString(palette[g] ?? '#808890'), f = fin(g)
-        m.diffuseColor = c
-        m.emissiveColor = c.scale(glowGroups.has(g) ? (glowOn ? Math.max(f.emis, 0.35) : 0.06) : f.emis)
+        if (m instanceof PBRMaterial) {
+          m.albedoColor = c.toLinearSpace()
+          m.emissiveColor = glowGroups.has(g) ? c.toLinearSpace().scale(glowOn ? Math.max(f.emis, 1.6) : 0.05) : c.toLinearSpace().scale(f.emis * 0.3)
+        } else {
+          m.diffuseColor = c
+          m.emissiveColor = c.scale(glowGroups.has(g) ? (glowOn ? Math.max(f.emis, 0.35) : 0.06) : f.emis)
+        }
       }
       const l = Color3.FromHexString(palette.luz ?? '#00e0ff')
       luz.emissiveColor = glowOn ? l : l.scale(0.18)
@@ -116,7 +201,18 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3,
       // Babylon toma como cara de adelante el orden contrario al de estas mallas (medido: con el orden
       // original se ven las caras de adentro, también con el sistema diestro); las normales van aparte
       const I = new Uint32Array(P.length / 3); for (let i = 0; i < I.length; i += 3) { I[i] = i; I[i + 1] = i + 2; I[i + 2] = i + 1 }
-      vd.positions = P; vd.normals = N; vd.indices = I; vd.applyToMesh(m)
+      vd.positions = P; vd.normals = N; vd.indices = I
+      if (pbr) {
+        // coordenadas de textura por proyección en caja: cada esquina toma el plano de su eje dominante
+        const uv = new Float32Array((P.length / 3) * 2), k = 1 / 90
+        for (let v = 0; v < P.length / 3; v++) {
+          const ax = Math.abs(N[3 * v]), ay = Math.abs(N[3 * v + 1]), az = Math.abs(N[3 * v + 2])
+          const x = P[3 * v], y = P[3 * v + 1], z = P[3 * v + 2]
+          if (az >= ax && az >= ay) { uv[2 * v] = x * k; uv[2 * v + 1] = y * k } else if (ay >= ax) { uv[2 * v] = x * k; uv[2 * v + 1] = z * k } else { uv[2 * v] = z * k; uv[2 * v + 1] = y * k }
+        }
+        vd.uvs = uv
+      }
+      vd.applyToMesh(m)
       return m
     }
     // radio para que el largo quepa también en una pantalla angosta

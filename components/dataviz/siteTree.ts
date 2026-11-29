@@ -56,6 +56,7 @@ export const SITE_TREE: SiteNode = {
         {
           name: 'ARSENAL · ESPADAS', href: '/arsenal/espadas',
           children: [
+            { name: 'BRASA', href: '/arsenal/espadas/brasa' },
             { name: 'EIDOS', href: '/arsenal/espadas/eidos' },
             { name: 'VÉRTICE', href: '/arsenal/espadas/vertice' },
             { name: 'KATANA CYBORG', href: '/katana' },
