@@ -3,6 +3,7 @@
 import { dcMesh, dcLog, type Fn3 } from '../dc'
 import { simplify } from '../qem'
 import { meshStats } from '../../antesis/check'
+import { cero, momentosMalla, sumaMalla, sumaPunto, sumaBarra, dinamica, type Dinamica } from '../dinamica'
 import { mirrorZ, orient, size, fitsBed, minField, tube, RX180, AXIS_UP_X, translate, type Mesh, type Rot } from '../mesh'
 import { cleanOpts, derive, bladeField, insertField, cuerpoField, plateField, pistonField, gripField, bladeTop, type Dims, type BrasaOpts, type Side } from './model'
 
@@ -158,7 +159,7 @@ export function rebuild(optsIn: Partial<BrasaOpts>, meshes: Record<string, { mes
 // Verificación y balance
 
 export type Check = { name: string; ok: boolean; detail: string }
-export type Balance = { masaG: number; puntoMm: number; objetivoMm: number; lastreG: number; nota: string }
+export type Balance = { masaG: number; puntoMm: number; objetivoMm: number; lastreG: number; nota: string; dinamica: Dinamica }
 export type Verification = {
   checks: Check[]; ok: boolean; resolutionMm: number; definitive: boolean
   parts: { key: string; triangles: number; closed: boolean; volumeCm3: number; printMm: [number, number, number]; fits: boolean }[]
@@ -167,16 +168,6 @@ export type Verification = {
 }
 const r2 = (v: number) => Math.round(v * 100) / 100
 const LOOSE_MM3 = 0.5   // por debajo, astillas del mallado en aristas finas, no partes del diseño
-function volCentroid(m: Mesh): { v: number; x: number } {
-  const P = m.positions, I = m.indices
-  let V = 0, X = 0
-  for (let t = 0; t < I.length; t += 3) {
-    const a = 3 * I[t], b = 3 * I[t + 1], c = 3 * I[t + 2]
-    const v = (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6
-    V += v; X += (v * (P[a] + P[b] + P[c])) / 4
-  }
-  return { v: V, x: V ? X / V : 0 }
-}
 
 export function verify(b: Built): Verification {
   const { D, opts } = b, c = D.c, checks: Check[] = [], clearances: Verification['clearances'] = []
@@ -270,28 +261,33 @@ export function verify(b: Built): Verification {
   // balance: centro de masa medido desde la cara de atrás del cuerpo (donde apoya la mano)
   const dens = opts.material === 'petgcf' ? 1.3 : 1.24
   const fill: Partial<Record<Role, number>> = { hoja: 0.6, filo: 1, cuerpo: 0.5, placa: 1, piston: 0.7, mango: 0.45 }   // relleno giroide de ~20 %
-  let M = 0, MX = 0
+  const S = cero()
   for (const p of b.parts) {
     if (!p.print || !fill[p.group]) continue
-    const { v, x } = volCentroid(p.mesh), m = (v / 1000) * dens * (fill[p.group] as number)
-    M += m; MX += m * x
+    sumaMalla(S, momentosMalla(p.mesh), (dens / 1000) * (fill[p.group] as number))
   }
-  const rodM = (Math.PI * 4 * len * 1.6) / 1000
-  M += rodM; MX += rodM * (rx0 + rx1) / 2
-  M += 12; MX += 12 * 40                                   // tornillería
-  M += 4; MX += 4 * 0                                      // manguera
-  if (opts.estado === 1) { const bx = (D.xB0 + D.xB1) / 2; M += 46; MX += 46 * bx; M += 6; MX += 6 * -202; M += 12; MX += 12 * ((D.xI0 + D.xI1) / 2) }
+  sumaBarra(S, (Math.PI * 4 * len * 1.6) / 1000, rx0, rx1)
+  sumaPunto(S, 12, 40)                                     // tornillería
+  sumaPunto(S, 4, 0)                                       // manguera
+  if (opts.estado === 1) { sumaPunto(S, 46, (D.xB0 + D.xB1) / 2); sumaPunto(S, 6, -202); sumaBarra(S, 12, D.xI0, D.chEnd) }   // 18650, módulo, tira LED
+  const M = S.m, MX = S.mx
   const face = -12, target = face + 130, xcw = (D.xB0 + D.xB1) / 2
   const xbar = MX / M
   const lastre = Math.max(0, (M * (xbar - target)) / (target - xcw))
   const capBay = (Math.PI * D.rb * D.rb * 70 / 1000) * 0.6 * 7.8
+  // apagada, el lastre va en la bahía (hasta lo que cabe); encendida, la bahía es de la batería: solo se informa
+  const puesto = opts.estado === 0 ? Math.min(lastre, capBay) : 0
+  sumaPunto(S, puesto, xcw)
+  const din = dinamica(S, face - 45, face, D.L)                         // la mano, 45 mm detrás del cuerpo
   const balance: Balance = {
-    masaG: Math.round(M + lastre), puntoMm: Math.round(((M * xbar + lastre * xcw) / (M + lastre)) - face), objetivoMm: 130, lastreG: Math.round(lastre),
+    masaG: Math.round(M + puesto), puntoMm: Math.round(((M * xbar + puesto * xcw) / (M + puesto)) - face), objetivoMm: 130, lastreG: Math.round(puesto),
+    dinamica: din,
     nota: lastre < 1 ? `el balance queda a ${Math.round(xbar - face)} mm de la guarda, sin lastre` : opts.estado === 1
       ? `queda a ${Math.round(xbar - face)} mm de la guarda con la batería; para llevarlo a 130 mm harían falta ${Math.round(lastre)} g más en el mango`
       : lastre <= capBay ? `con ${Math.round(lastre)} g de perdigones en la bahía (en una bolsita), queda a 130 mm de la guarda` : `harían falta ${Math.round(lastre)} g de lastre: más de lo que cabe en la bahía`,
   }
   checks.push({ name: 'Balance', ok: true, detail: `${balance.masaG} g en total (estimado); ${balance.nota}` })
+  checks.push({ name: 'Inercia y centro de percusión', ok: true, detail: `alrededor de la mano (${-din.pivoteMm} mm detrás del cuerpo): ${din.inerciaKgCm2} kg·cm²; el centro de percusión queda a ${din.percusionMm} mm del cuerpo (${din.percusionPct} % de la hoja): ahí el golpe no le devuelve sacudida a la mano` })
   return { checks, ok: checks.every((x) => x.ok), resolutionMm: D.h, definitive: opts.quality === 'exportar', parts: partsOut, clearances, balance }
 }
 
