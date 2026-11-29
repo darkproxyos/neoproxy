@@ -1,6 +1,6 @@
 // NPX-03 EIDOS — piezas, verificación de encajes y balance, parámetros de fabricación por estado.
 
-import { dcMesh, type Fn3 } from '../dc'
+import { dcMesh, dcLog, type Fn3 } from '../dc'
 import { simplify } from '../qem'
 import { meshStats } from '../../antesis/check'
 import { mirrorZ, translate, orient, size, fitsBed, minField, tube, RX180, AXIS_UP_X, type Mesh, type Rot } from '../mesh'
@@ -11,7 +11,7 @@ import {
 
 export type Role = 'hoja' | 'nucleo' | 'guarda' | 'ojo' | 'mango' | 'pomo' | 'cartucho' | 'varilla' | 'fibra' | 'electronica'
 export type Meta = { key: string; name: string; group: Role; side: Side | null; rot: Rot; explode: [number, number, number]; print: { file: string; count: number } | null; note: string; from: Estado }
-export type Part = Meta & { mesh: Mesh; raw: Mesh | null; field: Fn3 | null }
+export type Part = Meta & { mesh: Mesh; raw: Mesh | null; field: Fn3 | null; dropped: number }
 export type Spec = Meta & { field: () => Fn3 | null; build: () => { mesh: Mesh; raw: Mesh | null }; cost: number }
 
 const flipZ = (f: Fn3): Fn3 => (x, y, z) => f(x, y, -z)
@@ -149,15 +149,16 @@ export function specs(optsIn: Partial<EidosOpts>): { D: Dims; list: Spec[] } {
 }
 
 const metaOf = (s: Spec): Meta => ({ key: s.key, name: s.name, group: s.group, side: s.side, rot: s.rot, explode: s.explode, print: s.print, note: s.note, from: s.from })
-export const makePart = (s: Spec): Part => ({ ...metaOf(s), ...s.build(), field: s.field() })
+// dropped: volumen (mm³) de las partes sueltas que el mallado descartó al quedarse con la mayor
+export const makePart = (s: Spec): Part => { dcLog.dropped = 0; const r = s.build(); return { ...metaOf(s), ...r, field: s.field(), dropped: dcLog.dropped } }
 export type Built = { opts: EidosOpts; D: Dims; parts: Part[]; ms: number }
 export function build(optsIn: Partial<EidosOpts>): Built {
   const t0 = Date.now(), { D, list } = specs(optsIn)
   return { opts: D.o, D, parts: list.map(makePart), ms: Date.now() - t0 }
 }
-export function rebuild(optsIn: Partial<EidosOpts>, meshes: Record<string, { mesh: Mesh; raw: Mesh | null }>): Built {
+export function rebuild(optsIn: Partial<EidosOpts>, meshes: Record<string, { mesh: Mesh; raw: Mesh | null; dropped?: number }>): Built {
   const { D, list } = specs(optsIn)
-  const parts = list.filter((s) => meshes[s.key]).map((s) => { const m = meshes[s.key]; return { ...metaOf(s), mesh: m.mesh, raw: m.raw, field: s.field() } })
+  const parts = list.filter((s) => meshes[s.key]).map((s) => { const m = meshes[s.key]; return { ...metaOf(s), mesh: m.mesh, raw: m.raw, field: s.field(), dropped: m.dropped ?? 0 } })
   return { opts: D.o, D, parts, ms: 0 }
 }
 
@@ -173,6 +174,7 @@ export type Verification = {
   balance: Balance
 }
 const r2 = (v: number) => Math.round(v * 100) / 100
+const LOOSE_MM3 = 0.5   // por debajo, astillas del mallado en aristas finas, no partes del diseño
 
 function volCentroid(m: Mesh): { v: number; x: number } {
   const P = m.positions, I = m.indices
@@ -197,6 +199,10 @@ export function verify(b: Built): Verification {
   checks.push({ name: 'Mallas cerradas y con volumen', ok: open.length === 0, detail: open.length ? `abiertas: ${open.map((p) => p.key).join(', ')}` : `${partsOut.length} piezas distintas, todas cerradas` })
   const big = partsOut.filter((p) => !p.fits)
   checks.push({ name: `Caben en una cama de ${opts.maxPieza} mm`, ok: big.length === 0, detail: big.length ? `no caben: ${big.map((p) => `${p.key} ${p.printMm[0]}×${p.printMm[1]}`).join(', ')}` : `la mayor mide ${Math.max(...partsOut.map((p) => Math.max(p.printMm[0], p.printMm[1])))} mm` })
+
+  // una pieza que el diseño parte en dos no puede desaparecer en silencio: el mallado guarda la parte mayor y avisa
+  const loose = printed.filter((p) => p.dropped > LOOSE_MM3)
+  checks.push({ name: 'Ninguna parte quedó suelta al mallar', ok: loose.length === 0, detail: loose.length ? `sueltas (se perderían al imprimir): ${loose.map((p) => `${p.key} ${p.dropped.toFixed(1)} mm³`).join(', ')}` : 'cada pieza es un solo cuerpo conexo' })
 
   const tol = Math.round(0.18 * D.h * 100) / 100, mg = ` · margen de malla ±${tol.toFixed(2)}`
   const okGap = (v: number) => v >= c - tol

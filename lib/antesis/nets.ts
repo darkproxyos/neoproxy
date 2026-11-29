@@ -5,7 +5,8 @@
 // antes, para que cada arista la compartan exactamente dos triángulos.
 
 export type Box = { nx: number; ny: number; nz: number; x0: number; y0: number; z0: number; h: number; f: Float32Array }
-export type NetMesh = { positions: Float32Array; indices: Uint32Array }
+// dropped: volumen (mm³) de las partes sueltas que el mallado descartó (solo las mallas de dual contouring lo informan)
+export type NetMesh = { positions: Float32Array; indices: Uint32Array; dropped?: number }
 
 export function makeBox(min: [number, number, number], max: [number, number, number], h: number, fill: number): Box {
   const nx = Math.max(2, Math.ceil((max[0] - min[0]) / h)), ny = Math.max(2, Math.ceil((max[1] - min[1]) / h)), nz = Math.max(2, Math.ceil((max[2] - min[2]) / h))

@@ -88,7 +88,7 @@ export function derive(o: BrasaOpts) {
   const ySpine = (x: number) => (x <= xM ? yOn(spineA, x) : x <= xC ? yOn(spineB, x) : yOn(clip, x))
 
   // filo: panza suave y punta que sube; el filo de luz va de xI0 a xI1
-  const xI0 = xF - 34, tipL = 0.12 * L, xtE = L - tipL, xI1 = L - 8
+  const xI0 = xF - 34, tipL = 0.12 * L, xtE = L - tipL
   const yEdge = (x: number) => {
     if (x <= xtE) { const u = clamp((x - xI0) / (xtE - xI0), 0, 1); return -(0.47 - 0.035 * u + 0.03 * Math.sin(Math.PI * u)) * W }
     const s = (x - xtE) / tipL, y0 = -(0.435) * W
@@ -98,6 +98,15 @@ export function derive(o: BrasaOpts) {
   for (let x = xI0; x < L; x += 6) edge.push([x, yEdge(x)])
   edge.push([L, yP])
   const edgeLine = new Line(edge)
+  const clipLine = new Line(clip)
+  // el filo de luz termina donde la faceta de la punta todavía deja pared encima de la ranura de su lengüeta;
+  // más adelante la ranura cortaría la lámina de lado a lado y la punta quedaría suelta (el mallado lo detectó)
+  const slotOk = (x: number) => {
+    const y = yEdge(x) + wI + tg
+    return ySpine(x) - y >= 3 && (x <= xC - 4 || 0.9 + ((Th - 0.9) * clipLine.d(x, y, 30)) / (0.5 * bevW) >= ti + c + 0.8)
+  }
+  let xI1 = L - 8
+  while (xI1 > xtE - 40 && !slotOk(xI1)) xI1 -= 2
   // borde del cuerpo de la hoja: el filo corrido hacia arriba lo que mide la tira expuesta
   const bodyEdgeI = shift(subLine(edge, xI0, xI1), wI)
   const bodyEdge: Pt[] = [...bodyEdgeI, ...subLine(edge, xI1, L)]
@@ -107,7 +116,6 @@ export function derive(o: BrasaOpts) {
   const outline = new Poly([...spine, ...[...edge].reverse(), ...rootBottom])
   const body = new Poly([...spine, ...[...bodyEdge].reverse(), ...rootBottom])
   const spineLine = new Line(subLine(spine, xF - 6, xC))
-  const clipLine = new Line(clip)
 
   // medio espesor de la hoja en (x, y): bisel hacia el filo de luz, chaflán del lomo y facetas de la punta
   const zTop = (x: number, y: number) => {

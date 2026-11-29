@@ -145,5 +145,22 @@ export function dcMesh(fn: Fn3, lo: V3, hi: V3, h: number): NetMesh {
       else { tris[t++] = q0; tris[t++] = q3; tris[t++] = q1; tris[t++] = q1; tris[t++] = q3; tris[t++] = q2 }
     }
   }
-  return keepLargest({ positions: P, indices: tris })
+  // se queda con la parte conexa más grande; lo descartado se informa (una pieza que se parte en dos
+  // por un error de diseño no debe desaparecer en silencio)
+  const all = { positions: P, indices: tris }, kept = keepLargest(all)
+  const dropped = kept === all ? 0 : Math.max(0, signedVolume(all) - signedVolume(kept))
+  dcLog.dropped += dropped
+  return { ...kept, dropped }
+}
+// suma de lo descartado desde la última puesta a cero (makePart lo lee: sobrevive a espejos y traslados)
+export const dcLog = { dropped: 0 }
+
+function signedVolume(m: NetMesh): number {
+  const P = m.positions, I = m.indices
+  let V = 0
+  for (let t = 0; t < I.length; t += 3) {
+    const a = 3 * I[t], b = 3 * I[t + 1], c = 3 * I[t + 2]
+    V += (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6
+  }
+  return V
 }

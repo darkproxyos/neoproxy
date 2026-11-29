@@ -101,7 +101,7 @@ export default function EidosApp() {
   const verifyNow = useCallback((mode: 'view' | 'export') => {
     const j = job.current
     if (!j) return
-    const meshes = Object.values(j.got).map((p) => ({ key: p.key, positions: p.positions, indices: p.indices, raw: p.raw }))
+    const meshes = Object.values(j.got).map((p) => ({ key: p.key, positions: p.positions, indices: p.indices, raw: p.raw, dropped: p.dropped }))
     verifier.current?.postMessage({ type: 'verify', req: j.req, opts: { ...optsRef.current, quality: mode === 'export' ? 'exportar' : 'vista' }, meshes, json: mode === 'export' } satisfies VCmd)
   }, [])
 
