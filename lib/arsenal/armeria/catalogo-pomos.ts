@@ -1,0 +1,36 @@
+// ARSENAL · ARMERÍA — los 30 pomos, cada uno con su remate. Diseños originales de NeoProxy.
+
+import type { PomoDef } from './pomos'
+
+export const POMOS: PomoDef[] = [
+  { id: 1, nombre: 'BOTÓN', lema: 'Casquete corto con remate de botón', estilo: ['oriental'], tipo: 'kashira', L: 20, anillos: [0.5], remate: 'boton' },
+  { id: 2, nombre: 'ORBE', lema: 'Esfera con un anillo grabado y remate de domo', estilo: ['occidental'], tipo: 'orbe', L: 36, r: 18, anillos: [0.62], remate: 'domo' },
+  { id: 3, nombre: 'RUEDA', lema: 'Rueda plana de borde biselado', estilo: ['occidental'], tipo: 'disco', L: 50, r: 25, tz: 10, remate: 'boton' },
+  { id: 4, nombre: 'PERA', lema: 'Pera con dos anillos y remate de gema', estilo: ['occidental'], tipo: 'pera', L: 46, r: 20, anillos: [0.3, 0.8], remate: 'gema' },
+  { id: 5, nombre: 'FACETA', lema: 'Octágono facetado como una piedra tallada', estilo: ['tecno'], tipo: 'facetado', L: 40, r: 19, lados: 8, remate: 'gema' },
+  { id: 6, nombre: 'PÚA', lema: 'Facetado corto con una púa larga', estilo: ['tecno', 'organico'], tipo: 'facetado', L: 30, r: 17, lados: 6, perfil: [[0, 14], [0.5, 17], [1, 12]], remate: 'pico' },
+  { id: 7, nombre: 'MEDIALUNA', lema: 'Media luna con los cuernos hacia la mano', estilo: ['oriental', 'organico'], tipo: 'creciente', L: 42, r: 24, tz: 10, remate: 'boton' },
+  { id: 8, nombre: 'GARRA', lema: 'Dos garras que sostienen un cristal', estilo: ['organico'], tipo: 'garra', L: 30, remate: 'cristal' },
+  { id: 9, nombre: 'CÁPSULA', lema: 'Cilindro con anillos y remate de disco', estilo: ['tecno'], tipo: 'capsula', L: 44, r: 15.5, anillos: [0.3, 0.45, 0.6, 0.75], remate: 'disco' },
+  { id: 10, nombre: 'MARTILLO', lema: 'Bloque de martillo con borde grabado', estilo: ['tecno'], tipo: 'martillo', L: 40, r: 26, tz: 11, remate: 'boton' },
+  { id: 11, nombre: 'COLA', lema: 'Cola de pez abierta y remate de estrella', estilo: ['occidental'], tipo: 'cola', L: 34, r: 28, tz: 10, remate: 'estrella' },
+  { id: 12, nombre: 'HEXA', lema: 'Prisma hexagonal corto', estilo: ['tecno'], tipo: 'facetado', L: 28, r: 18, lados: 6, perfil: [[0, 15], [0.25, 18], [0.8, 18], [1, 13]], remate: 'gema' },
+  { id: 13, nombre: 'ESCUDO', lema: 'Escudo con una gema en cada cara', estilo: ['occidental'], tipo: 'escudo', L: 40, r: 26, tz: 10.5, gema: true, remate: 'punta' },
+  { id: 14, nombre: 'TRÉBOL', lema: 'Tres lóbulos y remate de domo', estilo: ['organico'], tipo: 'trebol', L: 38, tz: 10, remate: 'domo' },
+  { id: 15, nombre: 'ANILLA', lema: 'Pera con anilla para el cordón', estilo: ['oriental', 'occidental'], tipo: 'anilla', L: 40, r: 17, anillos: [0.75], remate: 'boton' },
+  { id: 16, nombre: 'PIÑÓN', lema: 'Rueda dentada con gema al centro', estilo: ['tecno'], tipo: 'disco', L: 52, r: 26, tz: 10, dientes: 8, gema: true, remate: 'boton' },
+  { id: 17, nombre: 'FARO', lema: 'Pera alargada con remate en punta', estilo: ['occidental'], tipo: 'pera', L: 58, r: 18, perfil: [[0, 14], [0.7, 18], [1, 11]], anillos: [0.2], remate: 'punta' },
+  { id: 18, nombre: 'BELLOTA', lema: 'Bellota con anillos y remate de domo', estilo: ['organico'], tipo: 'pera', L: 44, r: 21, perfil: [[0, 14], [0.35, 19], [0.6, 21], [1, 12]], anillos: [0.33, 0.4], remate: 'domo' },
+  { id: 19, nombre: 'COLMENA', lema: 'Hexagonal largo con anillos', estilo: ['tecno'], tipo: 'facetado', L: 44, r: 17, lados: 6, perfil: [[0, 14], [0.2, 17], [0.85, 17], [1, 12]], anillos: [0.4, 0.6], remate: 'disco' },
+  { id: 20, nombre: 'COMETA', lema: 'Pera con una púa larga', estilo: ['organico'], tipo: 'pera', L: 40, r: 19, remate: 'pico' },
+  { id: 21, nombre: 'CORONA', lema: 'Corona de púas alrededor del remate', estilo: ['organico', 'occidental'], tipo: 'corona', L: 34, r: 24, tz: 9.5, remate: 'gema' },
+  { id: 22, nombre: 'YUNQUE', lema: 'Martillo ancho y pesado', estilo: ['tecno'], tipo: 'martillo', L: 44, r: 30, tz: 12, gema: true, remate: 'disco' },
+  { id: 23, nombre: 'ESPEJO', lema: 'Rueda grande y delgada con gema', estilo: ['occidental'], tipo: 'disco', L: 58, r: 29, tz: 9.6, gema: true, remate: 'boton' },
+  { id: 24, nombre: 'GOTA', lema: 'Gota que se ensancha hacia atrás', estilo: ['organico'], tipo: 'pera', L: 42, r: 21, perfil: [[0, 14], [0.75, 21], [1, 12]], remate: 'gema' },
+  { id: 25, nombre: 'TÓTEM', lema: 'Dos etapas facetadas', estilo: ['tecno'], tipo: 'facetado', L: 48, r: 18, lados: 8, perfil: [[0, 14], [0.2, 18], [0.45, 18], [0.5, 15], [0.6, 19], [0.9, 19], [1, 12]], remate: 'punta' },
+  { id: 26, nombre: 'NUDO', lema: 'Esfera con anillos cruzados', estilo: ['organico'], tipo: 'orbe', L: 38, r: 19, anillos: [0.38, 0.55, 0.72], remate: 'estrella' },
+  { id: 27, nombre: 'ARIETE', lema: 'Cápsula corta con remate de púa', estilo: ['tecno'], tipo: 'capsula', L: 30, r: 16, anillos: [0.4, 0.7], remate: 'punta' },
+  { id: 28, nombre: 'ALFIL', lema: 'Pera estilizada con remate de gema', estilo: ['occidental'], tipo: 'pera', L: 52, r: 17, perfil: [[0, 14], [0.25, 12.5], [0.6, 18], [1, 10.5]], anillos: [0.25], remate: 'gema' },
+  { id: 29, nombre: 'CUERNOS', lema: 'Media luna grande con remate de cristal', estilo: ['organico'], tipo: 'creciente', L: 46, r: 27, tz: 10.5, remate: 'cristal' },
+  { id: 30, nombre: 'GUARDIÁN', lema: 'Escudo con remate de estrella', estilo: ['tecno', 'occidental'], tipo: 'escudo', L: 44, r: 28, tz: 11, gema: true, remate: 'estrella' },
+]
