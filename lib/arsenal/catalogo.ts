@@ -10,6 +10,26 @@ export type Modelo = {
 
 export const MODELOS: Modelo[] = [
   {
+    codigo: 'NPX-05', nombre: 'ARDID', href: '/arsenal/espadas/ardid', tipo: 'La espada de Trickster · katana de alta tecnología',
+    estado: 'imprimible', version: '1.0', imagen: '/arsenal/npx-05-ardid.jpg', acento: '#b46bff',
+    resumen: 'Una katana curva con un filo de luz cuyo borde es un hamon en zigzag, un lomo blindado por diecisiete aletas graduadas que dejan escapar luz, una punta de aguja con contrafilo y una guarda mecánica: ojo a presión, dos garras, un gatillo que la enciende y tres triángulos que flotan sobre filamento.',
+    ficha: [
+      ['Largo', '~1 m (hoja de 640 a 860 mm, curva honda o suave)'],
+      ['Piezas', '~28 archivos sin soportes (las 17 aletas en una bandeja); cama mínima de 220 mm'],
+      ['Luz', 'tira LED lateral (filo), fibra de brillo lateral (lomo), LED en el ojo y en el pomo; se enciende con el gatillo'],
+      ['Herrajes', 'varilla de carbono de 4 mm, 8 tornillos M3, 3 trozos de filamento de 1,75 mm, cordón de 4 mm'],
+    ],
+    bitacora: [{
+      v: '1.0', fecha: '2026-11-29', titulo: 'Primera versión: de una imagen generada a una pieza que se arma, mejor que la imagen',
+      cambios: [
+        'Diseño a partir de una imagen generada en varias rondas; el generador resolvió lo que la imagen no pudo: la curva, la punta de aguja con contrafilo y las aletas graduadas.',
+        'El hamon es el borde real del filo de luz (temple «togari», en zigzag irregular), no una línea pintada.',
+        'Gatillo funcional (pulsador con enclavamiento), triángulos sobre pasadores de filamento, ojo a presión con LED.',
+        'Proceso: índice de segmentos en el motor 2D (verificación de 16,9 a 1,4 s), comprobación de paredes finas, colas de milano que se adaptan al espacio, bandeja de impresión para piezas chicas, búsqueda de la varilla con comprobación de los cables.',
+      ],
+    }],
+  },
+  {
     codigo: 'NPX-04', nombre: 'BRASA', href: '/arsenal/espadas/brasa', tipo: 'La espada de Genos · herramienta industrial de un filo',
     estado: 'imprimible', version: '1.1', imagen: '/arsenal/npx-04-brasa.jpg', acento: '#ff4d5e',
     resumen: 'Lomo escalonado, un filo de luz translúcido encastrado e iluminado desde atrás, un cuerpo atornillado con un pistón a la vista, una manguera que lleva los cables y un pomo de garra que protege el USB-C. Cada detalle que parece decoración tiene una función. Con visor físico: metal, desgaste y reflejos de estudio.',
@@ -128,6 +148,7 @@ export const EN_EL_TALLER: { titulo: string; texto: string }[] = [
   { titulo: 'Impresión de prueba de la v2', texto: 'Imprimir una VÉRTICE completa, medir cada encaje con calibre y ajustar holguras y espesores en la 2.1 con lo que se mida, no con lo que se supone.' },
   { titulo: 'Vaina', texto: 'Una vaina impresa en tramos para cada modelo, con cierre magnético y un enganche para la espalda.' },
   { titulo: 'Dial que enciende', texto: 'Que girar el dial del reactor encienda el LED: un interruptor rotativo dentro del compartimento de la guarda.' },
+  { titulo: 'ARDID 1.1', texto: 'Imprimir una ARDID y medir: si el gatillo y el pulsador se sienten bien, y si el hamon difunde la luz pareja. También una versión de la guarda en dos colores.' },
   { titulo: 'BRASA 1.2', texto: 'Calcomanías y textos pintados como los de la referencia, mango en TPU y una versión de la garra que se imprime aparte en otro color.' },
   { titulo: 'EIDOS despierta', texto: 'Llevar una EIDOS impresa al estado 1 y 2 de verdad: fibra en los túneles, ESP32-C3 con IMU en la cámara del ojo, y el código que hace reaccionar la luz al gesto.' },
   { titulo: 'Exhibidor', texto: 'Un soporte de pared o de mesa que se imprime aparte y toma la espada por la guarda.' },
