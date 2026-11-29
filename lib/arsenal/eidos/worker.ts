@@ -10,11 +10,11 @@ export type ViewData = { P: Float32Array; N: Float32Array; gP: Float32Array; gN:
 export type PartMsg = {
   type: 'part'; req: number; key: string; ms: number
   positions: Float32Array; indices: Uint32Array; raw: Float32Array | null
-  view?: ViewData; stl?: ArrayBuffer; printMm: [number, number, number]; fits: boolean; triangles: number
+  view?: ViewData; stl?: ArrayBuffer; printMm: [number, number, number]; fits: boolean; triangles: number; dropped: number
 }
 export type VCmd =
   | { type: 'parts'; req: number; opts: Partial<EidosOpts>; keys: string[]; mode: 'view' | 'export' }
-  | { type: 'verify'; req: number; opts: Partial<EidosOpts>; meshes: { key: string; positions: Float32Array; indices: Uint32Array; raw: Float32Array | null }[]; json: boolean }
+  | { type: 'verify'; req: number; opts: Partial<EidosOpts>; meshes: { key: string; positions: Float32Array; indices: Uint32Array; raw: Float32Array | null; dropped: number }[]; json: boolean }
 export type VMsg =
   | PartMsg
   | { type: 'done'; req: number }
@@ -34,7 +34,7 @@ self.onmessage = (e: MessageEvent<VCmd>) => {
         const t0 = Date.now(), p = makePart(s), sz = size(orient(p.mesh, p.rot))
         const msg: PartMsg = {
           type: 'part', req: c.req, key, ms: 0, positions: p.mesh.positions, indices: p.mesh.indices, raw: p.raw ? p.raw.positions : null,
-          printMm: sz.map((v) => Math.round(v * 10) / 10) as [number, number, number], fits: fitsBed(sz, D.o.maxPieza), triangles: p.mesh.indices.length / 3,
+          printMm: sz.map((v) => Math.round(v * 10) / 10) as [number, number, number], fits: fitsBed(sz, D.o.maxPieza), triangles: p.mesh.indices.length / 3, dropped: p.dropped,
         }
         const tr: Transferable[] = [msg.positions.buffer, msg.indices.buffer]
         if (msg.raw && msg.raw.buffer !== msg.positions.buffer) tr.push(msg.raw.buffer)
@@ -53,8 +53,8 @@ self.onmessage = (e: MessageEvent<VCmd>) => {
       post({ type: 'done', req: c.req })
     } else {
       const t0 = Date.now()
-      const meshes: Record<string, { mesh: { positions: Float32Array; indices: Uint32Array }; raw: { positions: Float32Array; indices: Uint32Array } | null }> = {}
-      for (const m of c.meshes) meshes[m.key] = { mesh: { positions: m.positions, indices: m.indices }, raw: m.raw ? { positions: m.raw, indices: new Uint32Array(0) } : null }
+      const meshes: Record<string, { mesh: { positions: Float32Array; indices: Uint32Array }; raw: { positions: Float32Array; indices: Uint32Array } | null; dropped: number }> = {}
+      for (const m of c.meshes) meshes[m.key] = { mesh: { positions: m.positions, indices: m.indices }, raw: m.raw ? { positions: m.raw, indices: new Uint32Array(0) } : null, dropped: m.dropped }
       const b = rebuild({ ...c.opts }, meshes), v = verify(b)
       post({ type: 'verified', req: c.req, v, json: c.json ? JSON.stringify(paramsJson(b, v), null, 2) : undefined, ms: Date.now() - t0 })
     }
