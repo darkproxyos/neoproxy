@@ -10,6 +10,26 @@ export type Modelo = {
 
 export const MODELOS: Modelo[] = [
   {
+    codigo: 'NPX-M', nombre: 'ARMERÍA', href: '/arsenal/espadas/armeria', tipo: 'Espada modular · 30 hojas, 30 guardas, 30 mangos, 30 pomos',
+    estado: 'imprimible', version: '1.0', imagen: '/arsenal/npx-m-armeria.jpg', acento: '#9fd0ff',
+    resumen: 'Una espada que se arma con cuatro piezas de un catálogo de 120 y se imprime por partes. Todas cumplen el estándar de acople NPX-A1 (ricasso, espiga, collares, llave y una varilla M5 que lo aprieta todo), así que cualquier hoja entra en cualquier guarda y cualquier mango toma cualquier pomo: 810 000 espadas, comprobadas pareja por pareja.',
+    ficha: [
+      ['Piezas', '30 hojas (480–900 mm), 30 guardas (de barra y tsubas), 30 mangos (100–270 mm), 30 pomos con remate'],
+      ['Combinaciones', '810 000; se comprueban las 3600 parejas que se tocan'],
+      ['Impresión', 'sin soportes; la hoja en tramos con colas de milano para camas de 220, 256 o 300 mm'],
+      ['Herrajes', 'varilla roscada M5, 2 tuercas, 1 arandela, varilla de carbono de 3 o 4 mm, filamento de 1,75 mm'],
+    ],
+    bitacora: [{
+      v: '1.0', fecha: '2026-11-29', titulo: 'Primera versión: 120 piezas intercambiables y un estándar de acople',
+      cambios: [
+        'Estándar NPX-A1: ricasso de 40 × 13, espiga de 20 × 11 × 80, buje de 20 mm, collares C1 y C2, llave de 14 × 9 y varilla M5 con tuercas en la espiga y en el pomo. Cada familia tiene además un pasillo reservado.',
+        'Generadores de hojas (9 puntas, 6 secciones, microbisel, acanaladuras, calados, sierra, muescas, placas, líneas de panel, incrustaciones), guardas de barra y tsubas, mangos con 9 texturas y pomos con 8 remates.',
+        'Verificación nueva: conformidad con calibres, voladizos de impresión (distingue puentes de voladizos) y prueba de todo el catálogo: 120 piezas y 3600 parejas.',
+        'Diez espadas firmadas, una por agente de NeoProxy y tres más.',
+      ],
+    }],
+  },
+  {
     codigo: 'NPX-05', nombre: 'ARDID', href: '/arsenal/espadas/ardid', tipo: 'La espada de Trickster · katana de alta tecnología',
     estado: 'imprimible', version: '1.0', imagen: '/arsenal/npx-05-ardid.jpg', acento: '#b46bff',
     resumen: 'Una katana curva con un filo de luz cuyo borde es un hamon en zigzag, un lomo blindado por diecisiete aletas graduadas que dejan escapar luz, una punta de aguja con contrafilo y una guarda mecánica: ojo a presión, dos garras, un gatillo que la enciende y tres triángulos que flotan sobre filamento.',
@@ -148,6 +168,7 @@ export const EN_EL_TALLER: { titulo: string; texto: string }[] = [
   { titulo: 'Impresión de prueba de la v2', texto: 'Imprimir una VÉRTICE completa, medir cada encaje con calibre y ajustar holguras y espesores en la 2.1 con lo que se mida, no con lo que se supone.' },
   { titulo: 'Vaina', texto: 'Una vaina impresa en tramos para cada modelo, con cierre magnético y un enganche para la espalda.' },
   { titulo: 'Dial que enciende', texto: 'Que girar el dial del reactor encienda el LED: un interruptor rotativo dentro del compartimento de la guarda.' },
+  { titulo: 'ARMERÍA 1.1', texto: 'Imprimir tres espadas mezclando piezas y medir cada unión con calibre; sumar piezas al catálogo (vainas y una segunda guarda de lazo) sin cambiar el estándar.' },
   { titulo: 'ARDID 1.1', texto: 'Imprimir una ARDID y medir: si el gatillo y el pulsador se sienten bien, y si el hamon difunde la luz pareja. También una versión de la guarda en dos colores.' },
   { titulo: 'BRASA 1.2', texto: 'Calcomanías y textos pintados como los de la referencia, mango en TPU y una versión de la garra que se imprime aparte en otro color.' },
   { titulo: 'EIDOS despierta', texto: 'Llevar una EIDOS impresa al estado 1 y 2 de verdad: fibra en los túneles, ESP32-C3 con IMU en la cámara del ojo, y el código que hace reaccionar la luz al gesto.' },
