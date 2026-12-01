@@ -172,5 +172,7 @@ export const EN_EL_TALLER: { titulo: string; texto: string }[] = [
   { titulo: 'ARDID 1.1', texto: 'Imprimir una ARDID y medir: si el gatillo y el pulsador se sienten bien, y si el hamon difunde la luz pareja. También una versión de la guarda en dos colores.' },
   { titulo: 'BRASA 1.2', texto: 'Calcomanías y textos pintados como los de la referencia, mango en TPU y una versión de la garra que se imprime aparte en otro color.' },
   { titulo: 'EIDOS despierta', texto: 'Llevar una EIDOS impresa al estado 1 y 2 de verdad: fibra en los túneles, ESP32-C3 con IMU en la cámara del ojo, y el código que hace reaccionar la luz al gesto.' },
+  { titulo: 'HÁLITO', texto: 'Un respirador de media cara para el arsenal de máscaras: faldón a la medida de la cara sobre un estándar de unión, frente facetado, rejilla de lamas y filtros a presión. El generador ya pasa su verificación; falta su página.' },
+  { titulo: 'LARVA 1.1', texto: 'Imprimir una LARVA en talla M y medir: cómo apoya, cuánta espuma pide cada almohadilla y cómo se ve a través de las micas. También micas con LED rojo detrás.' },
   { titulo: 'Exhibidor', texto: 'Un soporte de pared o de mesa que se imprime aparte y toma la espada por la guarda.' },
 ]
