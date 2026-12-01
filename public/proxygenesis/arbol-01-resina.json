@@ -1,0 +1,162 @@
+{
+  "proyecto": "NeoProxy · Especímenes — Árbol 01 · Resina",
+  "generador": "scripts/specimens/arbol-resina.ts",
+  "fecha": "2026-12-01",
+  "origen": {
+    "especimen": "arbol-01",
+    "semilla": 1,
+    "parametros": {
+      "canopyWidth": 8,
+      "canopyHeight": 12,
+      "curl": 0.06,
+      "flat": 0,
+      "numAttractors": 90000,
+      "influenceRadius": 4,
+      "killDistance": 0.8,
+      "stepSize": 0.56
+    },
+    "ley": "ninguna rama crece a más de 38° de la vertical (gravitropismo) y el tronco no ramifica en su primer 30 %",
+    "porQueNoSeImprimia": {
+      "nodos": 6165,
+      "islas": 689,
+      "tramosMas45Pct": 62,
+      "tramosQueBajanPct": 14,
+      "puntaDiamA150mm": 0.31,
+      "nota": "impreso de pie: cada mínimo local de altura del esqueleto es una isla (se cura suelta contra el FEP); los soportes no tienen por dónde pasar dentro de la copa"
+    }
+  },
+  "crecimiento": {
+    "nodos": 6152,
+    "puntas": 872,
+    "iteraciones": 36,
+    "segundos": 308
+  },
+  "maquina": {
+    "nombre": "Anycubic Photon Mono 2",
+    "tecnologia": "MSLA (LCD monocromo de 6,6\", 4K+)",
+    "altoMm": 165,
+    "anchoMm": 143,
+    "fondoMm": 89,
+    "pixelMm": 0.034
+  },
+  "diseno": {
+    "conoGrados": 38,
+    "troncoLibre": 0.3,
+    "voladizoMaxGrados": 45,
+    "puntaDiamMm": 1.5,
+    "troncoDiamMm": 9,
+    "alturaMaxMm": 150,
+    "margenMm": 5,
+    "suavizadoMm": 0.45,
+    "mallaMm": 0.35,
+    "toleranciaMm": 0.08,
+    "fusionMm": 0.5,
+    "base": {
+      "altoMm": 3,
+      "chaflanMm": 0.8,
+      "radioMinMm": 22
+    },
+    "escalaMmPorUnidad": 6.081,
+    "giroGrados": 142,
+    "exponenteTuberia": 3.78,
+    "baseDiamMm": 45
+  },
+  "impresion": {
+    "orientacion": "de pie, tal cual viene el STL: la base plana directo sobre la plataforma (z = 0), sin soportes y sin balsa",
+    "capaMm": 0.05,
+    "puntoDePartida": {
+      "fuente": "tabla de Anycubic para la Photon Mono 2 con Standard Resin V2",
+      "exposicionS": 2.5,
+      "apagadoS": 1,
+      "exposicionBaseS": 25,
+      "capasBase": 5,
+      "elevacionMm": 6,
+      "velocidadElevacionMmS": 4,
+      "velocidadRetornoMmS": 6
+    },
+    "ajustes": [
+      "Calibrar la exposición con la prueba de la propia resina (R_E_R_F en la máquina): los valores de arriba son un punto de partida.",
+      "Si alguna punta se despega o se dobla, bajar la velocidad de elevación a 2–3 mm/s: el despegue es lo que más exige a las ramas finas.",
+      "Sin vaciar: las ramas son macizas y el tronco tiene 9 mm. No hay cavidades cerradas; entre las ramas quedan huecos chicos (el mayor, de menos de 8 mm², donde las ramas salen del tronco) que se abren a las pocas capas.",
+      "Desprender con espátula metiéndola por el chaflán de la base.",
+      "Curado UV después del lavado; el árbol es delgado: girarlo para que la luz llegue al interior de la copa."
+    ]
+  },
+  "resina": {
+    "volumenMl": 56.1,
+    "gramosAprox": 62,
+    "densidadSupuesta": 1.1
+  },
+  "verificacion": {
+    "ok": true,
+    "comprobaciones": [
+      {
+        "nombre": "Malla cerrada, un solo cuerpo",
+        "ok": true,
+        "detalle": "888154 triángulos; ninguna parte suelta"
+      },
+      {
+        "nombre": "Sin islas",
+        "ok": true,
+        "detalle": "cortada en capas de 0.35 mm, cada mancha de cada capa se apoya en la de abajo"
+      },
+      {
+        "nombre": "Cada capa se apoya en la anterior (voladizo real)",
+        "ok": true,
+        "detalle": "en capas de 0.35 mm (una celda por capa equivale a 45°): ningún costado de rama sobresale más de una celda y media; en las uniones, hasta 0.70 mm (1 celdas); donde dos ramas se juntan y la capa cierra un puente entre las dos, hasta 0.70 mm (44 celdas)"
+      },
+      {
+        "nombre": "Ramas a menos de 45° de la vertical",
+        "ok": true,
+        "detalle": "el tramo más inclinado del esqueleto, 38.0°; facetas de la malla que miran hacia abajo a más de 50°: 288 mm² (pliegues de las uniones, apoyados a los costados)"
+      },
+      {
+        "nombre": "Sin ventosas",
+        "ok": true,
+        "detalle": "el mayor hueco encerrado en una capa mide 7.8 mm² (a 63.9 mm); hay huecos de más de 1 mm² en 44 capas de 0.35 mm"
+      },
+      {
+        "nombre": "Grosor mínimo",
+        "ok": true,
+        "detalle": "puntas de Ø1.5 mm (44 píxeles); tronco de Ø9 mm"
+      },
+      {
+        "nombre": "Cabe en la Anycubic Photon Mono 2",
+        "ok": true,
+        "detalle": "81.4 × 79 mm de planta y 146.6 mm de alto (máquina: 143 × 89 × 165)"
+      },
+      {
+        "nombre": "Sección máxima (fuerza de despegue)",
+        "ok": true,
+        "detalle": "1591 mm² a 0.9 mm (la base); arriba de la base, cada capa es mucho menor"
+      }
+    ],
+    "cajaMm": [
+      81.4,
+      79,
+      146.6
+    ],
+    "islas": 0,
+    "huecoEncerradoMaxMm2": 7.8,
+    "vueloMaxCapaMm": 0.7,
+    "celdasQueSobresalen": {
+      "total": 45,
+      "puente": 44,
+      "union": 1,
+      "rama": 0
+    },
+    "sobresaleMaxMm": {
+      "puente": 0.7,
+      "union": 0.7,
+      "rama": 0
+    },
+    "facetasHaciaAbajoMm2": {
+      "mas45": 402,
+      "mas50": 288,
+      "mas60": 150
+    },
+    "seccionMaxMm2": 1591,
+    "resolucionMm": 0.35,
+    "triangulos": 888154
+  }
+}

@@ -34,6 +34,55 @@
     "createdAt": "2026-11-04T03:51:00.000Z"
   },
   {
+    "id": "arbol-01-resina",
+    "title": "Árbol 01 · Resina — la misma semilla, creciendo contra la gravedad",
+    "mode": "arbol",
+    "stlPath": "/proxygenesis/stls/arbol-01-resina.stl",
+    "thumbnail": "/proxygenesis/thumbs/arbol-01-resina.webp",
+    "fabricacion": {
+      "jsonPath": "/proxygenesis/arbol-01-resina.json",
+      "maquina": "Anycubic Photon Mono 2",
+      "resumen": [
+        "De pie, la base directo sobre la plataforma: sin soportes y sin balsa. Mide 81,4 × 79 mm de planta y 146,6 mm de alto; usa unos 56 ml de resina.",
+        "Ninguna isla ni ventosa (cortado en capas de 0,35 mm); ramas a 38° de la vertical como máximo; puntas de Ø1,5 mm; base de Ø45 mm con chaflán para la espátula.",
+        "Punto de partida con Standard Resin V2: capas de 0,05 mm, 2,5 s de exposición, 25 s en las 5 capas de base. Calibra con la prueba de exposición de tu resina; si alguna punta se dobla, baja la velocidad de elevación a 2–3 mm/s."
+      ]
+    },
+    "stats": {
+      "seed": 1,
+      "nodeCount": 6152,
+      "iteration": 36,
+      "maxIterations": 60000,
+      "elapsedSeconds": 308,
+      "iterationsPerSecond": 0.1,
+      "params": {
+        "canopyWidth": 8,
+        "canopyHeight": 12,
+        "curl": 0.06,
+        "flat": 0,
+        "numAttractors": 90000,
+        "influenceRadius": 4,
+        "killDistance": 0.8,
+        "stepSize": 0.56,
+        "cono": "38°",
+        "troncoLibre": "30 %"
+      }
+    },
+    "reading": {
+      "thinkerIds": [
+        "runions-lane-prusinkiewicz",
+        "raup",
+        "maturana_varela"
+      ],
+      "prose": [
+        "La misma semilla, la misma nube de 90.000 atractores y los mismos parámetros que el Árbol 01, con dos leyes más: ninguna rama puede crecer a más de 38° de la vertical, y el tronco no ramifica en su primer 30 %. Es gravitropismo, lo que hace cualquier árbol de verdad: crecer contra la gravedad.",
+        "El original, impreso de pie en resina, tenía 689 puntos que quedaban más abajo que todo lo que los rodea: 689 islas que se curan sueltas contra el fondo de la cuba. Y en una copa así de densa los soportes no tienen por dónde subir. Este no tiene ninguna: cada rama nace por encima de su padre, así que cada capa se apoya en la anterior.",
+        "La competencia por el espacio sigue siendo la misma; lo que cambió es qué formas puede alcanzar. Las que se pueden imprimir sin soportes son solo una esquina de lo que el algoritmo puede crecer, y este árbol vive entero en esa esquina."
+      ]
+    },
+    "createdAt": "2026-12-01T13:57:12.677Z"
+  },
+  {
     "id": "coral-01",
     "title": "Coral 01 — preset Coral Cerebro",
     "mode": "coral",

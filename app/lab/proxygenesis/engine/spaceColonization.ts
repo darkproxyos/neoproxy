@@ -77,6 +77,25 @@ export type SpaceColonizationParams = {
   // muestrea por iteración/maxIterations. Opcional: sin esto, curl es
   // constante como siempre.
   curlEnvelope?: number[]
+  // Gravitropismo para imprimir en resina sin soportes (opcional): ninguna rama crece a más de este
+  // ángulo de la vertical (+y), en radianes. Cada nodo solo «ve» los atractores que quedan dentro de su
+  // cono hacia arriba (no persigue los que nunca podría alcanzar), y la dirección de crecimiento se
+  // recorta al cono. Así cada rama nace siempre por encima de su padre y la pieza, impresa de pie, no
+  // tiene islas ni voladizos de más de ese ángulo. Sin esto, el algoritmo es el de siempre (y la misma
+  // semilla da el mismo árbol).
+  cono?: number
+  // Tronco libre (opcional): ningún nodo por debajo de esta altura brota ramas (la base de la copa de un
+  // árbol de verdad). Sin esto, cualquier nodo puede ramificar.
+  troncoLibre?: number
+}
+
+// lleva la dirección al borde del cono de semiángulo «cono» alrededor de +y si se sale de él
+function enCono(d: Vec3, cono: number): Vec3 {
+  const c = Math.cos(cono)
+  if (d[1] >= c) return d
+  const h = Math.hypot(d[0], d[2])
+  const hx = h > 1e-9 ? d[0] / h : 1, hz = h > 1e-9 ? d[2] / h : 0, s = Math.sin(cono)
+  return [hx * s, c, hz * s]
 }
 
 function sampleEnvelope(envelope: number[], iteration: number, maxIterations: number): number {
@@ -98,7 +117,7 @@ export type SkeletonProgress = {
 // alta — cada `yield` es un punto seguro para pausar y devolver control al
 // browser, mostrando progreso real en vez de congelar la pestaña.
 export function* runSpaceColonization(params: SpaceColonizationParams): Generator<SkeletonProgress, SkeletonProgress> {
-  const { seed, numAttractors, canopyCenter, canopyRadius, rootPos, influenceRadius, killDistance, stepSize, maxIterations, curl, curlEnvelope } = params
+  const { seed, numAttractors, canopyCenter, canopyRadius, rootPos, influenceRadius, killDistance, stepSize, maxIterations, curl, curlEnvelope, cono, troncoLibre } = params
   const rand = mulberry32(seed)
 
   type Attractor = { pos: Vec3; alive: boolean }
@@ -113,6 +132,11 @@ export function* runSpaceColonization(params: SpaceColonizationParams): Generato
   }
 
   const nodes: SkeletonNode[] = [{ pos: rootPos, parent: -1 }]
+  // con el cono, un atractor que queda debajo puede seguir tirando del mismo nodo para siempre (la
+  // hija nueva no queda más cerca): se recuerdan las direcciones ya brotadas de cada nodo y no se
+  // repiten (a menos de ~8°)
+  const brotes = cono !== undefined ? new Map<number, Vec3[]>() : null
+  const cotCono = cono !== undefined ? 1 / Math.tan(cono) : null
   const grid = new SpatialGrid(influenceRadius)
   grid.insert(rootPos, 0)
 
@@ -148,13 +172,18 @@ export function* runSpaceColonization(params: SpaceColonizationParams): Generato
       if (!att.alive) continue
       let bestIdx = -1
       let bestDist = Infinity
+      let killDist = Infinity
       const seen = new Set<number>()
       for (const ni of grid.queryNeighbors(att.pos, influenceRadius)) {
         if (seen.has(ni)) continue
         seen.add(ni)
-        const d = dist(nodes[ni].pos, att.pos)
+        const np = nodes[ni].pos, d = dist(np, att.pos)
+        if (d < killDist) killDist = d
+        if (troncoLibre !== undefined && np[1] < troncoLibre) continue
+        if (cotCono !== null && att.pos[1] - np[1] < Math.hypot(att.pos[0] - np[0], att.pos[2] - np[2]) * cotCono) continue   // fuera del cono de este nodo
         if (d < bestDist) { bestDist = d; bestIdx = ni }
       }
+      if (cotCono !== null && killDist < killDistance) { att.alive = false; continue }
       // pasada fusionada: la misma búsqueda sirve para "matar" el atractor
       // (si ya está pegado a un nodo) y para asignarlo como influencia —
       // evita una segunda pasada completa por el grid.
@@ -171,6 +200,12 @@ export function* runSpaceColonization(params: SpaceColonizationParams): Generato
       let dir = norm(sumDir)
       if (curlNow > 0) {
         dir = norm(add(dir, [(rand() * 2 - 1) * curlNow, (rand() * 2 - 1) * curlNow, (rand() * 2 - 1) * curlNow]))
+      }
+      if (cono !== undefined && brotes) {
+        dir = enCono(dir, cono)
+        const prev = brotes.get(idx) ?? []
+        if (prev.some((q) => q[0] * dir[0] + q[1] * dir[1] + q[2] * dir[2] > 0.99)) continue
+        prev.push(dir); brotes.set(idx, prev)
       }
       const newPos = add(nodes[idx].pos, scale(dir, stepSize))
       nodes.push({ pos: newPos, parent: idx })

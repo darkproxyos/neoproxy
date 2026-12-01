@@ -102,6 +102,8 @@ export type CuratedSpecimen = {
   stats: CuratedStats
   reading: CuratedReading
   createdAt: string
+  // variante pensada para fabricar: el JSON con la máquina, los ajustes y la verificación, y un resumen
+  fabricacion?: { jsonPath: string; maquina: string; resumen: string[] }
 }
 
 export async function loadCuratedSpecimens(): Promise<CuratedSpecimen[]> {

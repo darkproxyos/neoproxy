@@ -275,6 +275,16 @@ export default function EspecimenesPage() {
                 </div>
               ))}
 
+              {open.fabricacion && (
+                <>
+                  <div style={{ fontSize: 11, letterSpacing: 2, color: '#6f86a3', margin: '20px 0 8px', borderBottom: '1px solid #4a608033', paddingBottom: 4 }}>
+                    IMPRESIÓN · {open.fabricacion.maquina.toUpperCase()}
+                  </div>
+                  {open.fabricacion.resumen.map((t, i) => (
+                    <p key={i} style={{ fontSize: 11.5, lineHeight: 1.7, color: '#c8daf0', margin: '0 0 6px' }}>{t}</p>
+                  ))}
+                </>
+              )}
               <a href={open.stlPath} download style={{
                 display: 'block', textAlign: 'center', marginTop: 20, fontSize: 11, letterSpacing: 1, padding: '10px 0',
                 background: `${MODE_COLOR[open.mode]}15`, border: `1px solid ${MODE_COLOR[open.mode]}66`, color: MODE_COLOR[open.mode],
@@ -282,6 +292,14 @@ export default function EspecimenesPage() {
               }}>
                 DESCARGAR STL
               </a>
+              {open.fabricacion && (
+                <a href={open.fabricacion.jsonPath} download style={{
+                  display: 'block', textAlign: 'center', marginTop: 8, fontSize: 11, letterSpacing: 1, padding: '10px 0',
+                  background: 'transparent', border: '1px solid #4a6080', color: '#8fa8c4', textDecoration: 'none',
+                }}>
+                  PARÁMETROS DE IMPRESIÓN (JSON)
+                </a>
+              )}
             </div>
           </div>
         </div>,
