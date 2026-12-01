@@ -1,4 +1,4 @@
-// ARSENAL · ARMERÍA — los 30 mangos: de una mano (100–130 mm), de mano y media (150–200) y de dos
+// ARSENAL · ARMERÍA — los 40 mangos: de una mano (100–130 mm), de mano y media (150–200) y de dos
 // manos (220–270). Diseños originales de NeoProxy.
 
 import type { MangoDef } from './mangos'
@@ -34,4 +34,15 @@ export const MANGOS: MangoDef[] = [
   { id: 28, nombre: 'RITUAL', lema: 'Cintas en rombos con ornamentos de color', estilo: ['oriental'], Lg: 230, a: 16, b: 12.5, perfil: 'cintura', textura: 'tsukaito', paso: 26, prof: 1.3, virola: 'doble', menuki: true },
   { id: 29, nombre: 'TÁCTICO', lema: 'Segmentos con ornamento de color, mano y media', estilo: ['tecno'], Lg: 170, a: 16, b: 12.5, seccion: 'octogono', textura: 'segmentos', paso: 26, virola: 'escalon', menuki: true },
   { id: 30, nombre: 'RAÍZ', lema: 'Cordón cruzado de dos manos con ornamentos', estilo: ['organico'], Lg: 220, a: 16, b: 12.6, perfil: 'cintura', textura: 'cuero', paso: 20, prof: 1.2, menuki: true },
+  // ---- versión 2: escamas, panal, cordón torcido y nervado
+  { id: 31, nombre: 'ESCAMA', lema: 'Escamas superpuestas en filas desfasadas', estilo: ['organico'], Lg: 190, a: 16, b: 12.6, perfil: 'cintura', textura: 'escamas', paso: 9, prof: 1.0, virola: 'doble' },
+  { id: 32, nombre: 'COLMENA', lema: 'Celdas hexagonales hundidas, dos manos', estilo: ['tecno'], Lg: 220, a: 16.2, b: 12.6, textura: 'panal', paso: 9, prof: 0.9, virola: 'escalon' },
+  { id: 33, nombre: 'AMARRA', lema: 'Cordón torcido de tres hebras', estilo: ['occidental', 'organico'], Lg: 170, a: 15.8, b: 12.4, perfil: 'barril', textura: 'cable', paso: 8, prof: 1.1, n: 3 },
+  { id: 34, nombre: 'RADIADOR', lema: 'Diez nervios planos y bandas lisas', estilo: ['tecno'], Lg: 230, a: 16.2, b: 12.6, textura: 'nervado', paso: 30, prof: 1.1, n: 10, virola: 'escalon' },
+  { id: 35, nombre: 'DRAGÓN', lema: 'Escamas de dos manos con ornamentos de color', estilo: ['organico', 'oriental'], Lg: 260, a: 16.2, b: 12.7, perfil: 'cintura', textura: 'escamas', paso: 10, prof: 1.0, virola: 'doble', menuki: true },
+  { id: 36, nombre: 'CÉLULA', lema: 'Panal corto con comba en la palma', estilo: ['tecno', 'organico'], Lg: 120, a: 16.4, b: 12.7, perfil: 'bulbo', textura: 'panal', paso: 8, prof: 0.9, virola: 'escalon' },
+  { id: 37, nombre: 'MAROMA', lema: 'Cordón torcido de cuatro hebras, dos manos', estilo: ['occidental'], Lg: 250, a: 16, b: 12.6, perfil: 'cintura', textura: 'cable', paso: 7, prof: 1.0, n: 4, virola: 'doble' },
+  { id: 38, nombre: 'PISTÓN', lema: 'Ocho nervios que se afinan hacia el pomo', estilo: ['tecno'], Lg: 140, a: 16.2, b: 12.6, perfil: 'cuna', textura: 'nervado', paso: 22, prof: 1.0, n: 8, virola: 'escalon' },
+  { id: 39, nombre: 'CENTURIÓN', lema: 'Segmentos de dos manos con ornamentos de color', estilo: ['tecno', 'occidental'], Lg: 260, a: 16.2, b: 12.6, perfil: 'cintura', seccion: 'octogono', textura: 'segmentos', paso: 32, virola: 'escalon', menuki: true },
+  { id: 40, nombre: 'ÓNIX', lema: 'Panal de mano y media con ornamentos de color', estilo: ['tecno'], Lg: 170, a: 16, b: 12.6, perfil: 'cintura', textura: 'panal', paso: 9, prof: 0.9, virola: 'doble', menuki: true },
 ]

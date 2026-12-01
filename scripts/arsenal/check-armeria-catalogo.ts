@@ -1,12 +1,19 @@
-// ARSENAL · ARMERÍA — prueba de todo el catálogo (corre en Node, ~5 min).
-//   npx tsx scripts/arsenal/check-armeria-catalogo.ts
+// ARSENAL · ARMERÍA — prueba de todo el catálogo (corre en Node, ~10 min).
+//   npx tsx scripts/arsenal/check-armeria-catalogo.ts              todo
+//   npx tsx scripts/arsenal/check-armeria-catalogo.ts hojas        solo una familia (hojas|guardas|mangos|pomos|remates)
+//   npx tsx scripts/arsenal/check-armeria-catalogo.ts masas        además reescribe lib/arsenal/armeria/masas.json
+//   npx tsx scripts/arsenal/check-armeria-catalogo.ts desde=31     solo las piezas desde ese número (y sus parejas)
 //
-// 1. Cada una de las 120 piezas por separado: malla cerrada, un solo cuerpo, conforme al estándar NPX-A1,
-//    sin voladizos (se imprime sin soportes) y sin paredes finas.
-// 2. Las 3600 parejas que se tocan en una espada (30 × 30 hoja–guarda, hoja–mango, guarda–mango y
-//    mango–pomo), medidas sobre sus mallas. Como solo se tocan esas parejas, si las 3600 encajan, encajan
-//    las 810 000 espadas posibles.
+// 1. Cada pieza por separado: malla cerrada, un solo cuerpo, conforme al estándar NPX-A1, sin voladizos
+//    (se imprime sin soportes) y sin paredes finas. Los mangos, además, con la cámara de lastre libre; los
+//    pomos dejando libre la envolvente del remate, y los remates dentro de ella.
+// 2. Las parejas que se tocan en una espada (hoja–guarda, hoja–mango, guarda–mango, mango–pomo y
+//    pomo–remate), medidas sobre sus mallas. Como solo se tocan esas parejas, si todas encajan, encajan
+//    todas las espadas posibles.
+// 3. La tabla de masas (balance instantáneo de la app) contra las mallas: si una pieza cambió, avisa.
+import { writeFileSync } from 'node:fs'
 import { dcMesh, dcLog, type Fn3 } from '../../lib/arsenal/dc'
+import { momentosMalla } from '../../lib/arsenal/dinamica'
 import { mirrorZ, minField, type Mesh } from '../../lib/arsenal/mesh'
 import { meshStats } from '../../lib/antesis/check'
 import { paredMinima } from '../../lib/arsenal/pared'
@@ -16,11 +23,13 @@ import { HOJAS } from '../../lib/arsenal/armeria/catalogo-hojas'
 import { GUARDAS } from '../../lib/arsenal/armeria/catalogo-guardas'
 import { MANGOS } from '../../lib/arsenal/armeria/catalogo-mangos'
 import { POMOS } from '../../lib/arsenal/armeria/catalogo-pomos'
+import { REMATES } from '../../lib/arsenal/armeria/catalogo-remates'
 import { geomHoja, campoHoja } from '../../lib/arsenal/armeria/hojas'
 import { geomBarra, campoBarra, geomPlato, campoPlato } from '../../lib/arsenal/armeria/guardas'
 import { geomMango, campoMango } from '../../lib/arsenal/armeria/mangos'
-import { geomPomo, campoPomo, campoRemate, ALTO_REMATE } from '../../lib/arsenal/armeria/pomos'
-import { voladizo, VOLADIZO_MAX, PARED_MIN, ROT_FRENTE } from '../../lib/arsenal/armeria/build'
+import { geomPomo, campoPomo, campoRemate, envolventeRemate, ALTO_REMATE, REMATE_ENV } from '../../lib/arsenal/armeria/pomos'
+import { voladizo, VOLADIZO_MAX, PARED_MIN, ROT_FRENTE, FILL } from '../../lib/arsenal/armeria/build'
+import { TABLA, camaraLastre, type Mo, type TablaMasas } from '../../lib/arsenal/armeria/balance'
 
 const K = ctxDe('pla', null, false), h = K.h, c = K.c, tol = Math.round(0.18 * h * 100) / 100
 const solo = process.argv.slice(2)
@@ -39,11 +48,16 @@ function calidad(tag: string, A: Mesh, f: Fn3, rot: number[][] | null, ignorar?:
   return { v, w: w.minMm }
 }
 const t0 = Date.now()
-const want = (fam: string) => !solo.length || solo.includes(fam)
+const fams = ['hojas', 'guardas', 'mangos', 'pomos', 'remates']
+const desde = Number(solo.find((a) => a.startsWith('desde='))?.slice(6) ?? 0), sel = <T extends { id: number }>(xs: T[]) => xs.filter((d) => d.id >= desde)
+const want = (fam: string) => !solo.some((a) => fams.includes(a)) || solo.includes(fam)
+// momentos para la tabla de masas: mitad A (×2 si la pieza va en dos mitades), por la fracción sólida
+const masas: TablaMasas = { v: 2, h: [], hc: [], g: [], m: [], p: [], r: [] }
+const mom = (A: Mesh, fill: number, k: number, dx = 0): Mo => { const q = momentosMalla(A), v = q.v * fill * k, x = q.x * fill * k, x2 = q.x2 * fill * k; return [v, x - v * dx, x2 - 2 * x * dx + v * dx * dx] }
 
 // ---- hojas: la hoja entera (sin tramos) para la calidad; la zona de la guarda y el mango para las parejas
 const H: P[] = []
-for (const d of HOJAS) {
+for (const d of sel(HOJAS)) {
   const G = geomHoja(d), f = campoHoja(G, null, K, 'A', 0, false)
   dcLog.dropped = 0
   const A = dcMesh(f, [STD.T0.x0 - 2, G.yMin - 2, -2.5 * h], [G.L + 2, G.yMax + 2, G.alto + 1], h)
@@ -57,17 +71,19 @@ for (const d of HOJAS) {
       -vmin(V, (x) => x > 0 && x < STD.hojaPasillo.x1, (_x, y) => STD.hojaPasillo.y - Math.abs(y)))
     if (out > tol) nota(`H${d.id}: se sale ${out.toFixed(2)} mm del estándar`)
     if (!G.rodOk) nota(`H${d.id}: sin lugar para la varilla de carbono`)
-    console.log(`H${String(d.id).padStart(2, '0')} ${d.nombre.padEnd(12)} voladizo ${q.v.toFixed(0)} mm² · pared ${q.w === Infinity ? '>4' : q.w.toFixed(2)} · carbono Ø${2 * G.rodR} hasta ${Math.round(G.rodB[0])}`)
+    console.log(`H${String(d.id).padStart(2, '0')} ${d.nombre.padEnd(12)} voladizo ${q.v.toFixed(0)} mm² · pared ${q.w === Infinity ? '>4' : q.w.toFixed(2)} · carbono ${G.rods.map((r) => `Ø${2 * r.r}`).join('+')} hasta el ${Math.round((100 * G.rodFin) / d.L)} %`)
   }
   // para las parejas, solo lo que está cerca de la guarda y del mango
   const Vi = both(A).map((m) => { const keep: number[] = []; for (let i = 0; i < m.positions.length; i += 3) if (m.positions[i] < 70) keep.push(m.positions[i], m.positions[i + 1], m.positions[i + 2]); return { positions: Float32Array.from(keep), indices: new Uint32Array(0) } })
+  masas.h.push(mom(A, FILL.hoja!, 2))
+  { let m = 0, mx = 0, mx2 = 0; for (const r of G.rods) { const g = (r.r === 2 ? 0.0201 : 0.0113) * Math.hypot(r.B[0] - r.A[0], r.B[1] - r.A[1]), a = r.A[0], b = r.B[0]; m += g; mx += (g * (a + b)) / 2; mx2 += (g * (a * a + a * b + b * b)) / 3 } masas.hc.push([m, mx, mx2]) }
   H.push({ id: d.id, f: abs(f), A, V: Vi, nombre: d.nombre })
 }
 console.log(`hojas listas en ${((Date.now() - t0) / 1000).toFixed(0)} s`)
 
 // ---- guardas
 const Gs: P[] = []
-for (const d of GUARDAS) {
+for (const d of sel(GUARDAS)) {
   dcLog.dropped = 0
   let f: Fn3, A: Mesh, V: Mesh[], rot: number[][] | null
   if (d.tipo === 'barra') { const G = geomBarra(d), fa = campoBarra(G, K), b = G.box; A = dcMesh(fa, [b.x0, b.y0, -2.5 * h], [b.x1, b.y1, b.zt], h); f = abs(fa); V = both(A); rot = null }
@@ -86,12 +102,13 @@ for (const d of GUARDAS) {
     if (sf < nf || sb < nb) nota(`G${d.id}: asientos incompletos (${sf}/${nf}, ${sb}/${nb})`)
     console.log(`G${String(d.id).padStart(2, '0')} ${d.nombre.padEnd(12)} voladizo ${q.v.toFixed(0)} mm² · pared ${q.w === Infinity ? '>4' : q.w.toFixed(2)}`)
   }
+  masas.g.push(mom(A, FILL.guarda!, d.tipo === 'barra' ? 2 : 1))
   Gs.push({ id: d.id, f, A, V, nombre: d.nombre })
 }
 
 // ---- mangos
 const Ms: (P & { xE: number })[] = []
-for (const d of MANGOS) {
+for (const d of sel(MANGOS)) {
   dcLog.dropped = 0
   const G = geomMango(d), fa = campoMango(G, K), A = dcMesh(fa, [G.xE - 1, -G.yMax - 1, -2.5 * h], [G.xF + 1, G.yMax + 1, G.zMax + 1], h), f = abs(fa), V = both(A)
   if (want('mangos')) {
@@ -99,30 +116,49 @@ for (const d of MANGOS) {
     const fr = vmin(V, (x) => x > STD.xG - 0.6, (_x, y, z) => -ellipse(y, z, STD.C1.a, STD.C1.b)), bk = vmin(V, (x) => x < G.xE + 0.6, (_x, y, z) => -ellipse(y, z, STD.C2.a, STD.C2.b))
     const env = vmin(V, () => true, (_x, y, z) => Math.min(STD.mangoEnv.y - Math.abs(y), STD.mangoEnv.z - Math.abs(z)))
     if (Math.min(fr, bk, env) < -tol) nota(`M${d.id}: se sale ${Math.min(fr, bk, env).toFixed(2)} mm del estándar`)
-    console.log(`M${String(d.id).padStart(2, '0')} ${d.nombre.padEnd(13)} voladizo ${q.v.toFixed(0)} mm² · pared ${q.w === Infinity ? '>4' : q.w.toFixed(2)}`)
+    // cámara de lastre: un cilindro de arandelas (Ø10) de punta a punta
+    const { xa, xb } = camaraLastre(G.xE), A5 = STD.lastre.arandela.r
+    let cam = Infinity
+    for (let x = xa + 0.3; x <= xb - 0.3; x += 1) for (let a = 0; a < 12; a++) cam = Math.min(cam, fa(x, A5 * Math.cos((a * Math.PI) / 6), Math.abs(A5 * Math.sin((a * Math.PI) / 6))))
+    if (cam < c - tol) nota(`M${d.id}: la cámara de lastre no deja pasar las arandelas (${cam.toFixed(2)} mm)`)
+    console.log(`M${String(d.id).padStart(2, '0')} ${d.nombre.padEnd(13)} voladizo ${q.v.toFixed(0)} mm² · pared ${q.w === Infinity ? '>4' : q.w.toFixed(2)} · cámara ${Math.round(xb - xa)} mm`)
   }
+  masas.m.push(mom(A, FILL.mango!, 2))
   Ms.push({ id: d.id, f, A, V, nombre: d.nombre, xE: G.xE })
 }
 
 // ---- pomos (con su remate), en una posición de referencia; para cada mango se trasladan
 const X0 = -150
-const Ps: (P & { d: typeof POMOS[number] })[] = []
-for (const d of POMOS) {
+const Ps: (P & { d: typeof POMOS[number]; xRemate: number })[] = []
+for (const d of sel(POMOS)) {
   dcLog.dropped = 0
   const G = geomPomo(d, X0), fa = campoPomo(G, K), A = dcMesh(fa, [G.xRemate - 24, -48, -2.5 * h], [X0 + STD.pomoAdelante.x + 1, 48, 27], h), f = abs(fa), V = both(A)
   if (want('pomos')) {
     const q = calidad(`P${d.id}`, A, fa, null, (x, y, z) => Math.abs(z) < 0.5 || (G.plano ? G.plano.d(X0 - x, y, 4) > -2.6 : false))
-    dcLog.dropped = 0
-    const fr = campoRemate(d.remate, G.xRemate, K), R = dcMesh(fr, [G.xRemate - ALTO_REMATE[d.remate] - 1, -14, -14], [G.xRemate + STD.remate.cs + STD.remate.plug + 1, 14, 14], h * 0.6)
-    const qr = calidad(`P${d.id}·remate`, R, fr, ROT_FRENTE)
-    const pr = minField(R, () => true, f)
-    if (pr < K.cP - tol - 0.02) nota(`P${d.id}: el remate no entra (${pr.toFixed(2)} mm)`)
+    const env = envolventeRemate(G.xRemate), aire = vmin(V, (x) => x < G.xRemate - 0.3, env)
+    if (aire < REMATE_ENV.aire - tol) nota(`P${d.id}: invade la envolvente del remate (${aire.toFixed(2)} mm de aire)`)
     const fw = vmin(V, (x, y, z) => x > X0 + 0.3 && !(Math.abs(y) < STD.K.hy + 0.3 && Math.abs(z) < STD.K.hz + 0.3), (_x, y) => Math.abs(y) - STD.pomoAdelante.y)
     const face = vmin(V, (x, y, z) => x > X0 - 0.6 && x <= X0 + 0.3 && rrect(y, z, STD.K.hy + 0.5, STD.K.hz + 0.5, STD.K.r) > 0 && Math.abs(y) < STD.pomoAdelante.y - 1, (_x, y, z) => -ellipse(y, z, STD.C2.a, STD.C2.b))
     if (Math.min(fw, face) < -tol) nota(`P${d.id}: se sale ${Math.min(fw, face).toFixed(2)} mm del estándar`)
-    console.log(`P${String(d.id).padStart(2, '0')} ${d.nombre.padEnd(12)} voladizo ${q.v.toFixed(0)} mm² (remate ${qr.v.toFixed(0)}) · pared ${q.w === Infinity ? '>4' : q.w.toFixed(2)} · remate ${pr.toFixed(2)} mm`)
+    console.log(`P${String(d.id).padStart(2, '0')} ${d.nombre.padEnd(12)} voladizo ${q.v.toFixed(0)} mm² · pared ${q.w === Infinity ? '>4' : q.w.toFixed(2)} · aire del remate ${aire > 50 ? 'todo' : aire.toFixed(2)}`)
   }
-  Ps.push({ id: d.id, f, A, V, nombre: d.nombre, d })
+  masas.p.push(mom(A, FILL.pomo!, 2, X0))
+  Ps.push({ id: d.id, f, A, V, nombre: d.nombre, d, xRemate: G.xRemate })
+}
+
+// ---- remates, con la cola del pomo en x = 0; para cada pomo se trasladan
+const Rs: { id: number; R: Mesh; nombre: string }[] = []
+for (const d of sel(REMATES)) {
+  dcLog.dropped = 0
+  const fr = campoRemate(d.tipo, 0, K), R = dcMesh(fr, [-ALTO_REMATE[d.tipo] - 1, -14, -14], [STD.remate.cs + STD.remate.plug + 1, 14, 14], h * 0.6)
+  if (want('remates')) {
+    const q = calidad(`R${d.id}`, R, fr, ROT_FRENTE)
+    const env = envolventeRemate(0), fuera = -minField(R, (x) => x < -0.3, (x, y, z) => -env(x, y, z))
+    if (fuera > tol) nota(`R${d.id}: se sale ${fuera.toFixed(2)} mm de la envolvente`)
+    console.log(`R${String(d.id).padStart(2, '0')} ${d.nombre.padEnd(12)} voladizo ${q.v.toFixed(0)} mm² · pared ${q.w === Infinity ? '>4' : q.w.toFixed(2)} · alto ${ALTO_REMATE[d.tipo]} mm`)
+  }
+  masas.r.push(mom(R, FILL.remate!, 1))
+  Rs.push({ id: d.id, R, nombre: d.nombre })
 }
 console.log(`piezas listas en ${((Date.now() - t0) / 1000).toFixed(0)} s`)
 
@@ -156,6 +192,26 @@ for (const m of Ms) for (const p of Ps) {
   peor.mp = Math.min(peor.mp, k)
   if (k < c - tol || s < 0.8) nota(`M${m.id}×P${p.id}: llave ${k.toFixed(2)}, separación ${s.toFixed(2)}`)
 }
-console.log(`\n${n} parejas en ${((Date.now() - t0) / 1000).toFixed(0)} s · holgura mínima: espiga–guarda ${peor.hg.toFixed(2)}, espiga–mango ${peor.hm.toFixed(2)}, guarda–mango ${peor.gm.toFixed(2)} (separación), llave–mango ${peor.mp.toFixed(2)} · se pide ${c} ± ${tol}`)
-console.log(fallas.length ? `${fallas.length} FALLAS` : 'TODO ENCAJA: las 120 piezas cumplen el estándar y las 3600 parejas que se tocan encajan')
+let peorR = Infinity
+for (const p of Ps) for (const r of Rs) {
+  n++
+  const R = tr([r.R], p.xRemate)[0], pr = minField(R, () => true, p.f)
+  peorR = Math.min(peorR, pr)
+  if (pr < K.cP - tol - 0.02) nota(`P${p.id}×R${r.id}: el remate no entra (${pr.toFixed(2)} mm)`)
+}
+console.log(`\n${n} parejas en ${((Date.now() - t0) / 1000).toFixed(0)} s · holgura mínima: espiga–guarda ${peor.hg.toFixed(2)}, espiga–mango ${peor.hm.toFixed(2)}, guarda–mango ${peor.gm.toFixed(2)} (separación), llave–mango ${peor.mp.toFixed(2)}, remate–pomo ${peorR.toFixed(2)} · se pide ${c} ± ${tol} (remate ${K.cP})`)
+
+// ---- tabla de masas
+const r4 = (q: Mo) => q.map((v) => Number(v.toPrecision(6))) as Mo
+const tabla: TablaMasas = { v: 2, h: masas.h.map(r4), hc: masas.hc.map(r4), g: masas.g.map(r4), m: masas.m.map(r4), p: masas.p.map(r4), r: masas.r.map(r4) }
+if (desde) console.log('(tabla de masas sin comprobar: catálogo parcial)')
+else if (solo.includes('masas')) { writeFileSync(new URL('../../lib/arsenal/armeria/masas.json', import.meta.url), JSON.stringify(tabla)); console.log('masas.json reescrita') }
+else {
+  let peorM = 0, cual = ''
+  for (const k of ['h', 'g', 'm', 'p', 'r'] as const) tabla[k].forEach((q, i) => { const t = TABLA[k]?.[i]; const e = t ? Math.abs(t[0] - q[0]) / q[0] : 1; if (e > peorM) { peorM = e; cual = `${k.toUpperCase()}${i + 1}` } })
+  if (peorM > 0.015) nota(`la tabla de masas está vieja (${cual} difiere ${(100 * peorM).toFixed(1)} %): correr con «masas»`)
+  else console.log(`tabla de masas al día (diferencia máxima ${(100 * peorM).toFixed(2)} %)`)
+}
+const np = H.length + Gs.length + Ms.length + Ps.length + Rs.length
+console.log(fallas.length ? `${fallas.length} FALLAS` : `TODO ENCAJA: las ${np} piezas cumplen el estándar y las ${n} parejas que se tocan encajan`)
 process.exit(fallas.length ? 1 : 0)

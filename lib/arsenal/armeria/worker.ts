@@ -5,7 +5,7 @@ import { specs, makePart, rebuild, verify, paramsJson, printSize, type ArmeriaOp
 import { expandSmooth, creases, orient, fitsBed } from '../mesh'
 import { meshToBinarySTL } from '../../specimens/stl'
 
-export type ViewData = { P: Float32Array; N: Float32Array; gP: Float32Array; gN: Float32Array; lines: Float32Array }
+export type ViewData = { P: Float32Array; N: Float32Array; gP: Float32Array; gN: Float32Array; lines: Float32Array; bP?: Float32Array; bN?: Float32Array }
 export type PartMsg = {
   type: 'part'; req: number; key: string; ms: number
   positions: Float32Array; indices: Uint32Array; raw: Float32Array | null
@@ -38,8 +38,20 @@ self.onmessage = (e: MessageEvent<VCmd>) => {
         const tr: Transferable[] = [msg.positions.buffer, msg.indices.buffer]
         if (msg.raw && msg.raw.buffer !== msg.positions.buffer) tr.push(msg.raw.buffer)
         if (c.mode === 'view') {
-          const ex = expandSmooth(p.mesh, 34), lines = creases(p.mesh)
-          msg.view = { ...ex, lines }
+          // superficies pulidas (segundo material): se marcan por triángulo con el criterio de cada pieza
+          let mark: Uint8Array | undefined
+          if (s.brillo) {
+            const P = p.mesh.positions, I = p.mesh.indices, nF = I.length / 3
+            mark = new Uint8Array(nF)
+            for (let f = 0; f < nF; f++) {
+              const a = 3 * I[3 * f], b = 3 * I[3 * f + 1], cc = 3 * I[3 * f + 2]
+              const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[cc] - P[a], wy = P[cc + 1] - P[a + 1], wz = P[cc + 2] - P[a + 2]
+              const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, L = Math.hypot(nx, ny, nz) || 1
+              mark[f] = s.brillo((P[a] + P[b] + P[cc]) / 3, (P[a + 1] + P[b + 1] + P[cc + 1]) / 3, (P[a + 2] + P[b + 2] + P[cc + 2]) / 3, nx / L, ny / L, nz / L) ? 1 : 0
+            }
+          }
+          const ex = expandSmooth(p.mesh, 34, mark), lines = creases(p.mesh), none = new Float32Array(0)
+          msg.view = { P: ex.P, N: ex.N, gP: none, gN: none, bP: ex.gP, bN: ex.gN, lines }
           tr.push(ex.P.buffer, ex.N.buffer, ex.gP.buffer, ex.gN.buffer, lines.buffer)
         } else if (p.print) {
           msg.stl = meshToBinarySTL(orient(p.mesh, p.rot))

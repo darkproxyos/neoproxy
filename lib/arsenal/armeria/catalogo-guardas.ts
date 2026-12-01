@@ -1,4 +1,4 @@
-// ARSENAL · ARMERÍA — las 30 guardas (18 de barra, 12 de plato). Diseños originales de NeoProxy.
+// ARSENAL · ARMERÍA — las 40 guardas (23 de barra, 17 de plato). Diseños originales de NeoProxy.
 // Coordenadas en el plano de la hoja: x hacia la punta (la cara de adelante del buje es x = 0),
 // y hacia el lomo (+) o el filo (−). Las de plato se dibujan de frente, en (y, z).
 
@@ -6,22 +6,23 @@ import type { GuardaDef } from './guardas'
 
 const BUJE = { hyF: 22.5, hzF: 9, hyB: 19.5, hzB: 14.8 }
 const BUJE_ANCHO = { hyF: 26, hzF: 10.5, hyB: 22, hzB: 15.2 }
+const con = <T extends object>(b: T, tipo: 'liso' | 'escalon' | 'blindado' | 'ranurado' | 'anillado') => ({ ...b, tipo })
 
 export const GUARDAS: GuardaDef[] = [
-  { id: 1, nombre: 'CRUZ', lema: 'Cruz recta de brazos redondos con remates de bola', estilo: ['occidental'], tipo: 'barra', buje: BUJE,
+  { id: 1, nombre: 'CRUZ', lema: 'Cruz recta de brazos redondos con remates de bola', estilo: ['occidental'], tipo: 'barra', buje: con(BUJE, 'escalon'),
     brazos: [{ path: [[-10, 15], [-10, 55], [-10, 90]], w: [19, 13], hz: [9.5, 7.5], perfil: 'redondo', remate: { tipo: 'bola', r: 9.5 }, espejo: true }] },
   { id: 2, nombre: 'ALAS', lema: 'Alas barridas hacia la hoja, placas superpuestas y pernos', estilo: ['tecno'], tipo: 'barra', buje: BUJE_ANCHO,
     brazos: [{ path: [[-12, 15], [-6, 45], [10, 70], [30, 86]], w: [24, 6], hz: [9, 4.5], perfil: 'plano', linea: true, espejo: true }],
     placas: [{ pts: [[-20, 18], [-3, 18], [6, 38], [-6, 54], [-20, 42]], hz: 10.5, espejo: true, borde: true }],
     pernos: [{ x: -13, y: 33, espejo: true }], gemas: [{ x: -10, y: 0, r: 5 }] },
-  { id: 3, nombre: 'MEDIALUNA', lema: 'Media luna: los brazos se curvan hacia la punta', estilo: ['occidental', 'organico'], tipo: 'barra', buje: BUJE,
+  { id: 3, nombre: 'MEDIALUNA', lema: 'Media luna: los brazos se curvan hacia la punta', estilo: ['occidental', 'organico'], tipo: 'barra', buje: con(BUJE, 'escalon'),
     brazos: [{ path: [[-14, 15], [-14, 50], [0, 76], [26, 90]], w: [22, 4], hz: [9.5, 4], perfil: 'cresta', linea: true, espejo: true }] },
   { id: 4, nombre: 'GANCHO', lema: 'Asimétrica: un gancho del lado del filo y un bloque del lado del lomo', estilo: ['tecno'], tipo: 'barra', buje: BUJE_ANCHO,
     brazos: [
       { path: [[-12, -15], [-12, -52], [0, -72], [18, -76]], w: [18, 8], hz: [8.5, 6], perfil: 'plano', linea: true, remate: { tipo: 'gancho', r: 9 } },
       { path: [[-12, 15], [-12, 32]], w: [22, 20], hz: [10, 9.5], perfil: 'plano', remate: { tipo: 'bloque', r: 10 } },
     ], pernos: [{ x: -12, y: 36 }], ventilas: { x0: -17, x1: -3, y: 0, n: 5 } },
-  { id: 5, nombre: 'ANCLA', lema: 'Brazos que se curvan hacia la mano y rematan en rombo', estilo: ['occidental'], tipo: 'barra', buje: BUJE,
+  { id: 5, nombre: 'ANCLA', lema: 'Brazos que se curvan hacia la mano y rematan en rombo', estilo: ['occidental'], tipo: 'barra', buje: con(BUJE, 'anillado'),
     brazos: [{ path: [[-8, 15], [-8, 48], [-20, 70], [-40, 78]], w: [19, 8], hz: [9, 6], perfil: 'cresta', remate: { tipo: 'rombo', r: 9 }, espejo: true }] },
   { id: 6, nombre: 'BLOQUE', lema: 'Bloque mecánico: placas, ventilas, pernos y una gema', estilo: ['tecno'], tipo: 'barra', buje: BUJE_ANCHO,
     placas: [{ pts: [[-20, -36], [0, -36], [0, 36], [-20, 36]], hz: 13, borde: true }],
@@ -56,7 +57,7 @@ export const GUARDAS: GuardaDef[] = [
     gemas: [{ x: -9, y: 38, r: 4.5, espejo: true }], pernos: [{ x: -17, y: 47, espejo: true }] },
   { id: 13, nombre: 'PÉTALO', lema: 'Brazos en hoja de laurel, con nervio central', estilo: ['organico'], tipo: 'barra', buje: BUJE,
     brazos: [{ path: [[-10, 15], [-6, 50], [2, 84]], w: [30, 2.5], hz: [9, 3], perfil: 'cresta', linea: true, espejo: true }] },
-  { id: 14, nombre: 'RAYO', lema: 'Brazos en zigzag con línea de panel', estilo: ['tecno'], tipo: 'barra', buje: BUJE,
+  { id: 14, nombre: 'RAYO', lema: 'Brazos en zigzag con línea de panel', estilo: ['tecno'], tipo: 'barra', buje: con(BUJE, 'ranurado'),
     brazos: [{ path: [[-10, 15], [-10, 38], [4, 46], [-8, 62], [8, 76]], w: [15, 8], hz: [8.5, 6], perfil: 'plano', linea: true, recto: true, espejo: true }] },
   { id: 15, nombre: 'CORONA', lema: 'Tres púas por lado, abiertas como una corona', estilo: ['organico'], tipo: 'barra', buje: BUJE,
     brazos: [
@@ -77,7 +78,7 @@ export const GUARDAS: GuardaDef[] = [
     ],
     brazos: [{ path: [[-10, 40], [-10, 60]], w: [22, 24], hz: [9, 9], perfil: 'plano', remate: { tipo: 'bloque', r: 12 }, espejo: true }],
     pernos: [{ x: -14, y: 22, espejo: true }, { x: -6, y: 22, espejo: true }] },
-  { id: 18, nombre: 'ESPOLÓN', lema: 'Gavilanes largos y finos barridos hacia la mano', estilo: ['occidental'], tipo: 'barra', buje: BUJE,
+  { id: 18, nombre: 'ESPOLÓN', lema: 'Gavilanes largos y finos barridos hacia la mano', estilo: ['occidental'], tipo: 'barra', buje: con(BUJE, 'anillado'),
     brazos: [{ path: [[-10, 15], [-10, 40], [-20, 80], [-34, 116]], w: [13, 5.5], hz: [7.5, 4.5], perfil: 'redondo', remate: { tipo: 'bola', r: 5.5 }, espejo: true }] },
 
   // ---- platos (tsuba): se imprimen de cara
@@ -93,4 +94,26 @@ export const GUARDAS: GuardaDef[] = [
   { id: 28, nombre: 'ÓVALO', lema: 'Óvalo con borde y una gema a cada lado', estilo: ['occidental'], tipo: 'plato', forma: 'circulo', R: 42, Rz: 31, t: 8, borde: { w: 3, h: 1.6 }, gemas: { n: 2, r: 31, rg: 4.5, a0: 0 } },
   { id: 29, nombre: 'DISCO', lema: 'Disco grueso de borde alto y seis pernos', estilo: ['tecno'], tipo: 'plato', forma: 'circulo', R: 38, t: 10, borde: { w: 5, h: 2.5 }, pernos: { n: 6, r: 28 }, anillos: [22] },
   { id: 30, nombre: 'FLOR', lema: 'Ocho pétalos de contorno y ocho calados', estilo: ['oriental', 'organico'], tipo: 'plato', forma: 'flor', n: 8, R: 44, t: 6.5, calados: 'petalos', anillos: [24] },
+  // ---- versión 2: bujes mecánicos, brazos con nervio o escalón y tsubas industriales
+  { id: 31, nombre: 'PISTÓN', lema: 'Brazos rectos escalonados con bloques y pernos sobre un buje escalonado', estilo: ['tecno'], tipo: 'barra', buje: con(BUJE_ANCHO, 'escalon'),
+    brazos: [{ path: [[-10, 15], [-10, 62]], w: [20, 16], hz: [10, 8.5], perfil: 'escalonado', linea: true, remate: { tipo: 'bloque', r: 10 }, espejo: true }],
+    pernos: [{ x: -10, y: 38, espejo: true }] },
+  { id: 32, nombre: 'TENAZA', lema: 'Brazos con nervio que se cierran hacia la hoja; buje blindado', estilo: ['tecno', 'organico'], tipo: 'barra', buje: con(BUJE, 'blindado'),
+    brazos: [{ path: [[-12, 15], [-12, 45], [2, 66], [24, 74]], w: [18, 6], hz: [9.5, 5], perfil: 'nervio', espejo: true }] },
+  { id: 33, nombre: 'HALCÓN', lema: 'Alas barridas hacia la mano, con nervio y remate en rombo', estilo: ['occidental', 'tecno'], tipo: 'barra', buje: con(BUJE, 'ranurado'),
+    brazos: [{ path: [[-8, 15], [-12, 50], [-26, 76], [-40, 88]], w: [18, 5], hz: [9, 4.5], perfil: 'nervio', remate: { tipo: 'rombo', r: 7 }, espejo: true }] },
+  { id: 34, nombre: 'BARRERA', lema: 'Placas anchas con ventilas y pernos sobre un buje anillado', estilo: ['tecno'], tipo: 'barra', buje: con(BUJE_ANCHO, 'anillado'),
+    brazos: [{ path: [[-10, 26], [-10, 60]], w: [12, 10], hz: [7, 6], perfil: 'escalonado', remate: { tipo: 'disco', r: 9 }, espejo: true }],
+    placas: [{ pts: [[-20, 18], [0, 18], [0, 48], [-6, 56], [-20, 56]], hz: 9.5, espejo: true, borde: true }],
+    ventilas: { x0: -15, x1: -5, y: 37, n: 3, espejo: true }, pernos: [{ x: -15, y: 49, espejo: true }] },
+  { id: 35, nombre: 'ESCORPIÓN', lema: 'Asimétrica: un gancho con nervio y un bloque escalonado', estilo: ['tecno', 'organico'], tipo: 'barra', buje: con(BUJE_ANCHO, 'escalon'),
+    brazos: [
+      { path: [[-12, -15], [-12, -48], [4, -68], [26, -74]], w: [18, 6], hz: [9, 5], perfil: 'nervio', remate: { tipo: 'gancho', r: 8 } },
+      { path: [[-12, 15], [-12, 38]], w: [22, 22], hz: [10, 10], perfil: 'escalonado', remate: { tipo: 'disco', r: 11 } },
+    ] },
+  { id: 36, nombre: 'TURBINA', lema: 'Tsuba de nueve álabes curvos calados', estilo: ['tecno'], tipo: 'plato', forma: 'circulo', R: 42, n: 9, t: 7, calados: 'turbina', borde: { w: 4, h: 2 } },
+  { id: 37, nombre: 'REJILLA', lema: 'Cuadrada con una grilla de ventanas y cuatro pernos', estilo: ['tecno'], tipo: 'plato', forma: 'cuadrado', R: 38, Rz: 34, t: 7.5, calados: 'rejilla', borde: { w: 3.5, h: 1.6 }, pernos: { n: 4, r: 33 } },
+  { id: 38, nombre: 'OCTAVA', lema: 'Octógono de ocho nervios y cuatro pernos', estilo: ['tecno', 'occidental'], tipo: 'plato', forma: 'poligono', n: 8, R: 42, t: 7, rayos: 8, borde: { w: 4, h: 2 }, pernos: { n: 4, r: 31 } },
+  { id: 39, nombre: 'ENGRANE', lema: 'Rueda de dieciocho dientes con álabes calados', estilo: ['tecno'], tipo: 'plato', forma: 'engranaje', R: 44, n: 18, t: 8, calados: 'turbina', anillos: [22] },
+  { id: 40, nombre: 'ESCOTILLA', lema: 'Óvalo de borde alto con cuatro ventanas y nervios en cruz', estilo: ['tecno', 'oriental'], tipo: 'plato', forma: 'circulo', R: 42, Rz: 35, t: 7.5, calados: 'ventanas', rayos: 4, borde: { w: 5, h: 2.4 } },
 ]

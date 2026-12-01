@@ -20,16 +20,19 @@ export type Brazo = {
   path: Pt[]                     // camino desde el buje hacia afuera (se suaviza)
   w: [number, number]            // ancho al principio y al final
   hz: [number, number]           // media altura (z) al principio y al final
-  perfil?: 'plano' | 'cresta' | 'redondo'
+  perfil?: 'plano' | 'cresta' | 'redondo' | 'nervio' | 'escalonado'
   remate?: Remate
   linea?: boolean                // línea de panel a lo largo
   recto?: boolean                // camino de tramos rectos (sin suavizar)
   espejo?: boolean               // también del otro lado (y → −y)
 }
+// buje: liso (con un anillo grabado), escalón (bloque de atrás más grande), blindado (placa con cuatro
+// pernos), ranurado (tres ranuras a lo largo) o anillado (dos anillos en relieve alrededor)
+export type Buje = { hyF: number; hzF: number; hyB: number; hzB: number; tipo?: 'liso' | 'escalon' | 'blindado' | 'ranurado' | 'anillado' }
 export type Placa = { pts: Pt[]; hz: number; espejo?: boolean; borde?: boolean }
 export type GuardaBarra = {
   tipo: 'barra'
-  buje: { hyF: number; hzF: number; hyB: number; hzB: number }
+  buje: Buje
   brazos: Brazo[]
   placas?: Placa[]
   gemas?: { x: number; y: number; r: number; espejo?: boolean }[]
@@ -41,7 +44,7 @@ export type GuardaPlato = {
   forma: 'circulo' | 'mokko' | 'cuadrado' | 'poligono' | 'estrella' | 'flor' | 'engranaje'
   R: number; Rz?: number; n?: number; t: number
   borde?: { w: number; h: number }
-  calados?: 'radial' | 'media-luna' | 'ventanas' | 'petalos' | 'triangulos'
+  calados?: 'radial' | 'media-luna' | 'ventanas' | 'petalos' | 'triangulos' | 'turbina' | 'rejilla'
   anillos?: number[]             // radios de anillos grabados en la cara de atrás
   rayos?: number                 // nervios radiales en relieve
   cuello?: { a: number; b: number }
@@ -90,7 +93,7 @@ export function geomBarra(g: GuardaBarra) {
   const vents: Line[] = []
   if (g.ventilas) { const v = g.ventilas; for (const sy of v.espejo ? [1, -1] : [1]) for (let k = 0; k < v.n; k++) { const x = v.x0 + ((v.x1 - v.x0) * k) / Math.max(1, v.n - 1); vents.push(new Line([[x, sy * v.y - 3.5], [x, sy * v.y + 3.5]])) } }
   // caja
-  let x0 = STD.xG - 2, x1 = 2, y0 = -g.buje.hyB - 2, y1 = g.buje.hyB + 2, zt = Math.max(g.buje.hzB, g.buje.hzF)
+  let x0 = STD.xG - 2, x1 = 2, y0 = -g.buje.hyB - 4, y1 = g.buje.hyB + 4, zt = Math.max(g.buje.hzB, g.buje.hzF) + 2
   for (const a of arms) { x0 = Math.min(x0, a.poly.bx0 - (a.b.remate?.r ?? 0) - 2); x1 = Math.max(x1, a.poly.bx1 + (a.b.remate?.r ?? 0) + 2); y0 = Math.min(y0, a.poly.by0 - (a.b.remate?.r ?? 0) - 2); y1 = Math.max(y1, a.poly.by1 + (a.b.remate?.r ?? 0) + 2); zt = Math.max(zt, a.b.hz[0], a.b.hz[1], a.b.remate?.r ?? 0) }
   for (const p of placas) { x0 = Math.min(x0, p.poly.bx0 - 2); x1 = Math.max(x1, p.poly.bx1 + 2); y0 = Math.min(y0, p.poly.by0 - 2); y1 = Math.max(y1, p.poly.by1 + 2); zt = Math.max(zt, p.hz) }
   const apoyo = (px: number, py: number, m: number) => {
@@ -114,6 +117,8 @@ function hzBrazo(A: BrazoG, x: number, y: number, dc: number): number {
   switch (A.b.perfil ?? 'cresta') {
     case 'plano': return hz
     case 'redondo': return Math.max(0.6 * hz, hz * Math.sqrt(Math.max(0, 1 - u * u * 0.85)))
+    case 'nervio': return hz * (0.8 + 0.2 * clamp(1 - u / 0.4, 0, 1))                        // costilla al centro
+    case 'escalonado': return hz - clamp(dc - 0.5 * Math.max(0.5, w / 2), 0, 0.26 * hz)      // banda central en relieve, escalón a 45°
     default: return hz * (1 - 0.38 * u)
   }
 }
@@ -140,7 +145,26 @@ export function campoBarra(G: GeomBarra, K: Ctx): Fn3 {
     const u = clamp(-x / -STD.xG, 0, 1), hy = lerp(bj.hyF, bj.hyB, smooth(u)), hzz = lerp(bj.hzF, bj.hzB, smooth(u))
     const rb = rrect(y, az, hy, hzz, 4)
     let f = Math.max(rb, x, STD.xG - x, (rb + x + 1.0) / SQ2, (rb + STD.xG - x + 1.2) / SQ2)
-    f = Math.max(f, Math.min(0.5 - Math.abs(x - STD.xG / 2), rb + 0.5))            // anillo grabado del buje
+    switch (bj.tipo ?? 'liso') {
+      case 'liso': f = Math.max(f, Math.min(0.5 - Math.abs(x - STD.xG / 2), rb + 0.5)); break    // anillo grabado
+      case 'escalon': {
+        const rb2 = rrect(y, az, bj.hyB + 1.4, bj.hzB + 0.9, 4.5), xs = STD.xG + 9
+        f = Math.min(f, Math.max(rb2, x - xs, STD.xG - x, (rb2 + x - xs + 1.0) / SQ2, (rb2 + STD.xG - x + 1.2) / SQ2))
+        f = Math.max(f, Math.min(0.45 - Math.abs(x - (STD.xG + 4.5)), rb2 + 0.45))
+        break
+      }
+      case 'blindado': {
+        const xc = STD.xG / 2, top = hzz + 1.1, d2 = rrect(x - xc, y, 6.6, hy - 4.5, 2)
+        f = Math.min(f, Math.max(d2, az - top, (d2 + az - top + 0.7) / SQ2))
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+          const px = xc + sx * 3.8, py = sy * (hy - 8), H = lerp(bj.hzF, bj.hzB, smooth(clamp(-px / -STD.xG, 0, 1))) + 1.1
+          f = bolt(f, x, y, az, px, py, 1.8, H, 0.9)
+        }
+        break
+      }
+      case 'ranurado': if (x > STD.xG + 2.5 && x < -2.5) for (const yy of [0, 0.42 * hy, -0.42 * hy]) { const dl = Math.abs(y - yy); if (dl < 1) f = vgroove(f, dl, az, hzz, 0.6) } break
+      case 'anillado': for (const xr of [-4.5, -15.5]) { const ra = rrect(y, az, hy + 0.9, hzz + 0.9, 4.5), dx = Math.abs(x - xr); f = Math.min(f, Math.max(ra, dx - 1.6, (ra + dx - 1.6 + 0.6) / SQ2)) } break
+    }
     // brazos y remates
     for (let i = 0; i < nA; i++) {
       const A = G.arms[i]
@@ -185,6 +209,7 @@ export function campoBarra(G: GeomBarra, K: Ctx): Fn3 {
       const top = G.gemasTop[gi]
       if (top > 0) f = Math.max(f, Math.min(-gm, az - (top - 1.6)))
     }
+    f = Math.max(f, (f - z + 0.5) / SQ2)                    // línea de partición en V
     f = Math.max(f, -z)
     f = ranuraEspiga(K, f, y, z)
     f = pins(f, x, y, z, G.pinPts, 0.875 + K.cF / 2)
@@ -217,6 +242,16 @@ export function geomPlato(g: GuardaPlato) {
       case 'ventanas': { let m = Infinity; for (const [a2, b2] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) m = Math.min(m, rrect(y - a2 * R * 0.56, z - b2 * Rz * 0.5, R * 0.16, Rz * 0.2, 2)); return m }
       case 'petalos': { const k = g.n ?? 6, s = (2 * Math.PI) / k, ai = angMod(a - s / 2, s), py = Math.cos(ai) * rr, pz = Math.sin(ai) * rr; return (Math.hypot((py - 0.66) / 0.17, pz / 0.075) - 1) * 0.075 * R }
       case 'triangulos': { const k = g.n ?? 6, s = (2 * Math.PI) / k, ai = angMod(a - s / 2, s), py = Math.cos(ai) * rr * R, pz = Math.sin(ai) * rr * R; return Math.max(0.52 * R - py, py - 0.82 * R, Math.abs(pz) - (0.82 * R - py) * 0.42) }
+      case 'turbina': {
+        // álabes curvos: ranuras en espiral entre el cubo y el borde
+        const k = g.n ?? 9, s = (2 * Math.PI) / k, rad = rr * R, ai = angMod(a - 0.02 * rad, s)
+        return Math.max(Math.abs(ai) * rad - 2.3, 0.5 * R - rad, rad - 0.83 * R)
+      }
+      case 'rejilla': {
+        // ventanas cuadradas en una grilla, dentro de un anillo
+        const st = 8, dy = Math.abs(angMod(y, st)), dz = Math.abs(angMod(z, st)), rad = rr * R
+        return Math.max(Math.max(dy, dz) - 2.6, 0.5 * R - rad, rad - 0.82 * R)
+      }
       default: return 1e9
     }
   }

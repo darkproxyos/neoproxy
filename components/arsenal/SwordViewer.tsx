@@ -145,7 +145,7 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3,
       if (on && glowOn) { const e = (material as unknown as { emissiveColor: Color3 }).emissiveColor; result.set(e.r, e.g, e.b, 1) }
       else result.set(0, 0, 0, 0)
     }
-    const fin = (g: string): Finish => finishRef.current?.[g] ?? FINISH[g] ?? FINISH.nucleo
+    const fin = (g: string): Finish => finishRef.current?.[g] ?? FINISH[g] ?? finishRef.current?.[g.replace(/-pulido$/, '')] ?? FINISH[g.replace(/-pulido$/, '')] ?? FINISH.nucleo
 
     let palette: Palette = {}
     const mats = new Map<string, StandardMaterial | PBRMaterial>()
@@ -176,7 +176,7 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3,
     let glowOn = true
     const paint = () => {
       for (const [g, m] of mats) {
-        const c = Color3.FromHexString(palette[g] ?? '#808890'), f = fin(g)
+        const c = Color3.FromHexString(palette[g] ?? palette[g.replace(/-pulido$/, '')] ?? '#808890'), f = fin(g)
         if (m instanceof PBRMaterial) {
           m.albedoColor = c.toLinearSpace()
           m.emissiveColor = glowGroups.has(g) ? c.toLinearSpace().scale(glowOn ? Math.max(f.emis, 1.6) : 0.05) : c.toLinearSpace().scale(f.emis * 0.3)
@@ -237,6 +237,7 @@ export default function SwordViewer({ onReady, initialAlpha = Math.PI / 2 - 0.3,
         const meshes: Mesh[] = []
         if (p.view.P.length) { const m = build(p.key, p.view.P, p.view.N); m.material = mat(p.group); m.parent = node; meshes.push(m) }
         if (p.view.gP.length) { const g = build(`${p.key}-luz`, p.view.gP, p.view.gN); g.material = luz; g.parent = node; glowing.add(g); meshes.push(g) }
+        if (p.view.bP?.length && p.view.bN) { const b = build(`${p.key}-pulido`, p.view.bP, p.view.bN); b.material = mat(`${p.group}-pulido`); b.parent = node; meshes.push(b) }
         for (const m of meshes) groupOf.set(m, p.group)
         let lines: LinesMesh | null = null
         if (p.view.lines.length) {

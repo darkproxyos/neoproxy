@@ -6,7 +6,7 @@ import { expandSmooth, creases, orient, size, fitsBed } from '../mesh'
 import { meshToBinarySTL } from '../../specimens/stl'
 import type { VerticeOpts } from './model'
 
-export type ViewData = { P: Float32Array; N: Float32Array; gP: Float32Array; gN: Float32Array; lines: Float32Array }
+export type ViewData = { P: Float32Array; N: Float32Array; gP: Float32Array; gN: Float32Array; lines: Float32Array; bP?: Float32Array; bN?: Float32Array }   // bP/bN: superficies pulidas (segundo material)
 export type PartMsg = {
   type: 'part'; req: number; key: string; ms: number
   positions: Float32Array; indices: Uint32Array; raw: Float32Array | null

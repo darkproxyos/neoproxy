@@ -35,6 +35,9 @@ export const STD = {
   mangoEnv: { y: 22, z: 17 },                      // el mango, dentro de |y| ≤ 22 y |z| ≤ 17
   pomoAdelante: { y: 24, x: 30 },                  // el pomo puede adelantarse (cuernos) solo en |y| ≥ 24 y hasta 30 mm
   largoMango: [100, 270] as [number, number],
+  // cámara de lastre de todo mango: de la hembra de la llave hasta 3 mm antes de la espiga, Ø10,6 con techo
+  // a 45° en cada mitad. Lleva arandelas M5 DIN 125 (Ø10 × 1 mm, 0,443 g) y un separador impreso
+  lastre: { r: 5.3, x1: -84.5, arandela: { r: 5, e: 1, g: 0.443 }, separador: { r: 4.9, ri: 2.85 } },
 } as const
 
 export type Ctx = {
@@ -81,13 +84,15 @@ export function ranuraEspiga(K: Ctx, f: number, y: number, z: number): number {
   return Math.max(f, -rrect(y, z, STD.T0.hy + K.c, STD.T0.hz + K.c, STD.T0.r + K.c))
 }
 
-// mango: caras planas en x = −20 y en xE, espiga, varilla, llave; nada fuera de su envolvente
+// mango: caras planas en x = −20 y en xE, espiga, varilla, llave, cámara de lastre; nada fuera de su envolvente
 export function recorteMango(K: Ctx, xE: number, f: number, x: number, y: number, z: number): number {
   const { T0, K: KK, M5, xG, mangoEnv } = STD
   f = Math.max(f, x - xG, xE - x, Math.abs(y) - mangoEnv.y, Math.abs(z) - mangoEnv.z)
   f = Math.max(f, -Math.max(rrect(y, z, T0.hy + K.c, T0.hz + K.c, T0.r + K.c), T0.x0 - 1.5 - x))       // alojamiento de la espiga
   f = Math.max(f, -(Math.hypot(y, z) - (M5.r + K.cF)))                                                 // varilla M5
   f = Math.max(f, -Math.max(rrect(y, z, KK.hy + K.c, KK.hz + K.c, KK.r + K.c), x - (xE + KK.d)))       // hembra de la llave
+  const ay = Math.abs(y), L = STD.lastre
+  f = Math.max(f, -Math.max(ay - L.r, (ay + Math.abs(z)) / SQ2 - L.r, xE - 1 - x, x - L.x1))           // cámara de lastre
   return f
 }
 

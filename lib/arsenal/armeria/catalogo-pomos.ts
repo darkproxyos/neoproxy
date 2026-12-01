@@ -1,4 +1,4 @@
-// ARSENAL · ARMERÍA — los 30 pomos, cada uno con su remate. Diseños originales de NeoProxy.
+// ARSENAL · ARMERÍA — los 40 pomos, cada uno con el remate que se le sugiere (el remate es intercambiable). Diseños originales de NeoProxy.
 
 import type { PomoDef } from './pomos'
 
@@ -10,7 +10,7 @@ export const POMOS: PomoDef[] = [
   { id: 5, nombre: 'FACETA', lema: 'Octágono facetado como una piedra tallada', estilo: ['tecno'], tipo: 'facetado', L: 40, r: 19, lados: 8, remate: 'gema' },
   { id: 6, nombre: 'PÚA', lema: 'Facetado corto con una púa larga', estilo: ['tecno', 'organico'], tipo: 'facetado', L: 30, r: 17, lados: 6, perfil: [[0, 14], [0.5, 17], [1, 12]], remate: 'pico' },
   { id: 7, nombre: 'MEDIALUNA', lema: 'Media luna con los cuernos hacia la mano', estilo: ['oriental', 'organico'], tipo: 'creciente', L: 42, r: 24, tz: 10, remate: 'boton' },
-  { id: 8, nombre: 'GARRA', lema: 'Dos garras que sostienen un cristal', estilo: ['organico'], tipo: 'garra', L: 30, remate: 'cristal' },
+  { id: 8, nombre: 'GARRA', lema: 'Dos garras que enmarcan el remate', estilo: ['organico'], tipo: 'garra', L: 30, remate: 'cristal' },
   { id: 9, nombre: 'CÁPSULA', lema: 'Cilindro con anillos y remate de disco', estilo: ['tecno'], tipo: 'capsula', L: 44, r: 15.5, anillos: [0.3, 0.45, 0.6, 0.75], remate: 'disco' },
   { id: 10, nombre: 'MARTILLO', lema: 'Bloque de martillo con borde grabado', estilo: ['tecno'], tipo: 'martillo', L: 40, r: 26, tz: 11, remate: 'boton' },
   { id: 11, nombre: 'COLA', lema: 'Cola de pez abierta y remate de estrella', estilo: ['occidental'], tipo: 'cola', L: 34, r: 28, tz: 10, remate: 'estrella' },
@@ -33,4 +33,15 @@ export const POMOS: PomoDef[] = [
   { id: 28, nombre: 'ALFIL', lema: 'Pera estilizada con remate de gema', estilo: ['occidental'], tipo: 'pera', L: 52, r: 17, perfil: [[0, 14], [0.25, 12.5], [0.6, 18], [1, 10.5]], anillos: [0.25], remate: 'gema' },
   { id: 29, nombre: 'CUERNOS', lema: 'Media luna grande con remate de cristal', estilo: ['organico'], tipo: 'creciente', L: 46, r: 27, tz: 10.5, remate: 'cristal' },
   { id: 30, nombre: 'GUARDIÁN', lema: 'Escudo con remate de estrella', estilo: ['tecno', 'occidental'], tipo: 'escudo', L: 44, r: 28, tz: 11, gema: true, remate: 'estrella' },
+  // ---- versión 2: aletas, jaula, bloques ventilados y etapas
+  { id: 31, nombre: 'TURBINA', lema: 'Seis aletas radiales alrededor de un núcleo', estilo: ['tecno'], tipo: 'turbina', L: 40, r: 20, aletas: 6, remate: 'turbina' },
+  { id: 32, nombre: 'JAULA', lema: 'Cuatro barrotes que encierran el núcleo', estilo: ['tecno', 'organico'], tipo: 'jaula', L: 42, remate: 'gema' },
+  { id: 33, nombre: 'REACTOR', lema: 'Dodecágono en etapas, como un núcleo apilado', estilo: ['tecno'], tipo: 'facetado', L: 46, r: 19, lados: 12, perfil: [[0, 14], [0.16, 14], [0.18, 18.5], [0.36, 18.5], [0.38, 15.5], [0.5, 15.5], [0.52, 19.5], [0.74, 19.5], [0.76, 16], [0.88, 16], [0.9, 13], [1, 12]], remate: 'tuerca' },
+  { id: 34, nombre: 'BLOQUE', lema: 'Bloque de esquinas cortadas con cuatro ventilas', estilo: ['tecno'], tipo: 'bloque', L: 40, r: 22, tz: 11, ranuras: 4, remate: 'tuerca' },
+  { id: 35, nombre: 'HÉLICE', lema: 'Ocho aletas cortas', estilo: ['tecno'], tipo: 'turbina', L: 34, r: 18, aletas: 8, remate: 'disco' },
+  { id: 36, nombre: 'LINTERNA', lema: 'Jaula larga con un remate de cristal', estilo: ['organico', 'tecno'], tipo: 'jaula', L: 52, remate: 'cristal' },
+  { id: 37, nombre: 'TORRE', lema: 'Octógono en tres etapas', estilo: ['tecno', 'occidental'], tipo: 'facetado', L: 54, r: 18, lados: 8, perfil: [[0, 14], [0.12, 14], [0.14, 17.5], [0.4, 17.5], [0.42, 14.5], [0.56, 14.5], [0.58, 18.5], [0.86, 18.5], [0.88, 13], [1, 12]], remate: 'corona' },
+  { id: 38, nombre: 'COMPUERTA', lema: 'Bloque ancho con gema y ventilas', estilo: ['tecno'], tipo: 'bloque', L: 46, r: 26, tz: 11.5, ranuras: 3, gema: true, remate: 'disco' },
+  { id: 39, nombre: 'PULSAR', lema: 'Cápsula de siete anillos', estilo: ['tecno'], tipo: 'capsula', L: 48, r: 16, anillos: [0.22, 0.32, 0.42, 0.52, 0.62, 0.72, 0.82], remate: 'anilla' },
+  { id: 40, nombre: 'GARFIO', lema: 'Media luna ventilada con remate de tuerca', estilo: ['tecno', 'organico'], tipo: 'creciente', L: 46, r: 25, tz: 11, ranuras: 2, remate: 'tuerca' },
 ]

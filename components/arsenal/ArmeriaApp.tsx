@@ -1,14 +1,15 @@
 'use client'
 
-// ARSENAL · ARMERÍA — el armador: cuatro rieles de 30 piezas (hoja, guarda, mango, pomo), el visor con
-// la espada armada, la verificación de esa combinación y las descargas (la espada entera o una pieza sola).
-// Las mallas se calculan en hilos aparte y se guardan: cambiar el pomo no vuelve a calcular la hoja.
+// ARSENAL · ARMERÍA — el armador: cinco rieles (40 hojas, 40 guardas, 40 mangos, 40 pomos y 12 remates),
+// el visor con la espada armada, el balance al instante (tabla de masas + lastre), la verificación de esa
+// combinación y las descargas (la espada entera o una pieza sola). Las mallas se calculan en hilos aparte
+// y se guardan: cambiar el pomo no vuelve a calcular la hoja.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import type { VCmd, VMsg, PartMsg } from '@/lib/arsenal/armeria/worker'
-import { specs, CATALOGO, ACABADOS, ACENTOS, codigo, cleanOpts, type ArmeriaOpts, type Verification, type Spec, type Sel, type Fam } from '@/lib/arsenal/armeria/build'
+import { specs, CATALOGO, ACABADOS, ACENTOS, CLAVE, FAMILIAS, codigo, cleanOpts, balanceRapido, proporcion, remateSugerido, type ArmeriaOpts, type Verification, type Spec, type Sel, type Fam } from '@/lib/arsenal/armeria/build'
 import type { Estilo } from '@/lib/arsenal/armeria/hojas'
 import { zipStore } from '@/lib/antesis/zip'
 import { leerCalibraciones } from '@/lib/arsenal/holguras'
@@ -27,31 +28,38 @@ function Chip({ on, onClick, children, color = ACC, title }: { on: boolean; onCl
 const H = ({ children, c = ACC }: { children: React.ReactNode; c?: string }) => <div style={{ fontSize: 11, letterSpacing: 3, color: c, margin: '0 0 8px' }}>{children}</div>
 
 export const FAMS: { fam: Fam; nombre: string; letra: string }[] = [
-  { fam: 'hoja', nombre: 'HOJA', letra: 'H' }, { fam: 'guarda', nombre: 'GUARDA', letra: 'G' }, { fam: 'mango', nombre: 'MANGO', letra: 'M' }, { fam: 'pomo', nombre: 'POMO', letra: 'P' },
+  { fam: 'hoja', nombre: 'HOJA', letra: 'H' }, { fam: 'guarda', nombre: 'GUARDA', letra: 'G' }, { fam: 'mango', nombre: 'MANGO', letra: 'M' }, { fam: 'pomo', nombre: 'POMO', letra: 'P' }, { fam: 'remate', nombre: 'REMATE', letra: 'R' },
 ]
-const selKey: Record<Fam, keyof Sel> = { hoja: 'h', guarda: 'g', mango: 'm', pomo: 'p' }
+const selKey = CLAVE
 // espadas firmadas: una por agente de NeoProxy y algunas más
 export const FIRMADAS: { nombre: string; lema: string; sel: Sel; acabado: keyof typeof ACABADOS; acento: keyof typeof ACENTOS }[] = [
-  { nombre: 'HÉROE', lema: 'la del protagonista', sel: { h: 22, g: 2, m: 12, p: 6 }, acabado: 'acero', acento: 'cian' },
-  { nombre: 'DARKPROXY', lema: 'la raíz', sel: { h: 25, g: 22, m: 5, p: 9 }, acabado: 'negro', acento: 'rojo' },
-  { nombre: 'METATRÓN', lema: 'el orquestador', sel: { h: 13, g: 9, m: 7, p: 4 }, acabado: 'oro', acento: 'cian' },
-  { nombre: 'D', lema: 'el daemon', sel: { h: 6, g: 14, m: 8, p: 12 }, acabado: 'negro', acento: 'verde' },
-  { nombre: 'SNAKE', lema: 'el intérprete', sel: { h: 9, g: 3, m: 21, p: 20 }, acabado: 'acero', acento: 'verde' },
-  { nombre: 'GENOS', lema: 'la fábrica', sel: { h: 5, g: 6, m: 10, p: 22 }, acabado: 'acero', acento: 'rojo' },
-  { nombre: 'TRICKSTER', lema: 'el engaño', sel: { h: 18, g: 16, m: 28, p: 8 }, acabado: 'negro', acento: 'violeta' },
-  { nombre: 'PROTOTYPE', lema: 'lo emergente', sel: { h: 17, g: 7, m: 30, p: 29 }, acabado: 'hueso', acento: 'violeta' },
-  { nombre: 'RONIN', lema: 'la clásica', sel: { h: 1, g: 19, m: 1, p: 1 }, acabado: 'acero', acento: 'oro' },
-  { nombre: 'CENTINELA', lema: 'la pesada', sel: { h: 29, g: 17, m: 22, p: 30 }, acabado: 'oro', acento: 'rojo' },
+  { nombre: 'HÉROE', lema: 'la del protagonista', sel: { h: 22, g: 2, m: 12, p: 6, r: 5 }, acabado: 'acero', acento: 'cian' },
+  { nombre: 'DARKPROXY', lema: 'la raíz', sel: { h: 25, g: 22, m: 5, p: 9, r: 7 }, acabado: 'negro', acento: 'rojo' },
+  { nombre: 'METATRÓN', lema: 'el orquestador', sel: { h: 13, g: 9, m: 7, p: 4, r: 3 }, acabado: 'oro', acento: 'cian' },
+  { nombre: 'D', lema: 'el daemon', sel: { h: 6, g: 14, m: 8, p: 12, r: 3 }, acabado: 'negro', acento: 'verde' },
+  { nombre: 'SNAKE', lema: 'el intérprete', sel: { h: 9, g: 3, m: 21, p: 20, r: 5 }, acabado: 'acero', acento: 'verde' },
+  { nombre: 'GENOS', lema: 'la fábrica', sel: { h: 5, g: 6, m: 10, p: 22, r: 7 }, acabado: 'acero', acento: 'rojo' },
+  { nombre: 'TRICKSTER', lema: 'el engaño', sel: { h: 18, g: 16, m: 28, p: 8, r: 8 }, acabado: 'negro', acento: 'violeta' },
+  { nombre: 'PROTOTYPE', lema: 'lo emergente', sel: { h: 17, g: 7, m: 30, p: 29, r: 8 }, acabado: 'hueso', acento: 'violeta' },
+  { nombre: 'RONIN', lema: 'la clásica', sel: { h: 1, g: 19, m: 1, p: 1, r: 1 }, acabado: 'acero', acento: 'oro' },
+  { nombre: 'CENTINELA', lema: 'la pesada', sel: { h: 29, g: 17, m: 22, p: 30, r: 6 }, acabado: 'oro', acento: 'rojo' },
+  { nombre: 'VANGUARDIA', lema: 'la industrial', sel: { h: 31, g: 31, m: 34, p: 33, r: 11 }, acabado: 'acero', acento: 'rojo' },
+  { nombre: 'ESPECTRO', lema: 'la del sigilo', sel: { h: 39, g: 36, m: 32, p: 31, r: 12 }, acabado: 'negro', acento: 'cian' },
+  { nombre: 'TITÁN', lema: 'la de dos manos', sel: { h: 33, g: 35, m: 39, p: 38, r: 7 }, acabado: 'acero', acento: 'oro' },
 ]
 const ESTILOS: [Estilo | 'todos', string][] = [['todos', 'TODOS'], ['oriental', 'ORIENTAL'], ['occidental', 'OCCIDENTAL'], ['tecno', 'TECNO'], ['organico', 'ORGÁNICO']]
 
-// miniaturas: una lámina por familia (6 × 5 de 240 × 120)
-const SHEET = { tw: 240, th: 120, cols: 6 }
+// miniaturas: una lámina por familia, 8 columnas de 240 × 120
+const SHEET = { tw: 240, th: 120, cols: 8 }
 const CW = 132, CH = 66
 
 const FINISH: Record<string, Finish> = {
-  hoja: { spec: 0.7, pow: 80, emis: 0.02, metal: 0.8, rough: 0.44 }, guarda: { spec: 0.6, pow: 60, emis: 0.02, metal: 0.88, rough: 0.4 },
-  mango: { spec: 0.15, pow: 10, emis: 0.01, metal: 0.05, rough: 0.82, wear: false }, pomo: { spec: 0.6, pow: 60, emis: 0.02, metal: 0.9, rough: 0.3 },
+  // satinado en las caras, pulido en biseles, chaflanes y collares (el visor recibe las dos superficies por separado)
+  hoja: { spec: 0.6, pow: 60, emis: 0.02, metal: 0.78, rough: 0.5 }, 'hoja-pulido': { spec: 0.9, pow: 120, emis: 0.02, metal: 0.96, rough: 0.17 },
+  guarda: { spec: 0.6, pow: 60, emis: 0.02, metal: 0.86, rough: 0.46 }, 'guarda-pulido': { spec: 0.85, pow: 110, emis: 0.02, metal: 0.95, rough: 0.2 },
+  mango: { spec: 0.15, pow: 10, emis: 0.01, metal: 0.05, rough: 0.82, wear: false }, 'mango-pulido': { spec: 0.8, pow: 100, emis: 0.02, metal: 0.92, rough: 0.26 },
+  pomo: { spec: 0.6, pow: 60, emis: 0.02, metal: 0.88, rough: 0.36 }, 'pomo-pulido': { spec: 0.85, pow: 110, emis: 0.02, metal: 0.95, rough: 0.18 },
+  separador: { spec: 0.2, pow: 20, emis: 0.01, metal: 0.05, rough: 0.7, wear: false }, lastre: { spec: 0.6, pow: 60, emis: 0.02, metal: 1, rough: 0.3 },
   incrustacion: { spec: 0.5, pow: 50, emis: 0.35, metal: 0.1, rough: 0.3, wear: false }, gema: { spec: 0.6, pow: 60, emis: 0.45, metal: 0.1, rough: 0.15, wear: false },
   menuki: { spec: 0.6, pow: 60, emis: 0.1, metal: 0.9, rough: 0.3 }, remate: { spec: 0.6, pow: 60, emis: 0.35, metal: 0.2, rough: 0.25, wear: false },
   varilla: { spec: 0.6, pow: 60, emis: 0.02, metal: 1, rough: 0.35 }, tuercas: { spec: 0.6, pow: 60, emis: 0.02, metal: 1, rough: 0.3 }, carbono: { spec: 0.3, pow: 30, emis: 0.01, metal: 0.2, rough: 0.5, wear: false },
@@ -63,8 +71,9 @@ type Look = Record<string, { group: string; explode: [number, number, number] }>
 type Meta = ReturnType<typeof specs>
 type Job = { req: number; mode: 'view' | 'export'; want: string[]; got: Record<string, PartMsg>; pending: number; done: number; look: Look; fam: Fam | null; M: Meta; opts: ArmeriaOpts }
 
-function cacheKey(s: Spec, o: ArmeriaOpts, c: { c: number; cP: number; cF: number }, Lg: number): string {
-  const id = s.fam ? `${s.fam[0]}${o.sel[selKey[s.fam]]}${s.fam === 'pomo' ? `L${Lg}` : ''}` : `x${codigo(o.sel)}`
+function cacheKey(s: Spec, o: ArmeriaOpts, c: { c: number; cP: number; cF: number }, Lg: number, Lp: number): string {
+  // el pomo depende del largo del mango; el remate, además, del largo del pomo; el separador del lastre, de todo
+  const id = s.fam && s.group !== 'separador' ? `${s.fam[0]}${o.sel[selKey[s.fam]]}${s.fam === 'pomo' ? `L${Lg}` : s.fam === 'remate' ? `L${Lg + Lp}` : ''}` : `x${codigo(o.sel)}`
   return `${id}|${o.maxPieza}|${c.c},${c.cP},${c.cF}|${s.key}`
 }
 
@@ -75,6 +84,8 @@ export default function ArmeriaApp() {
   const [v, setV] = useState<Verification | null>(null)
   const [busy, setBusy] = useState('ARMANDO…'), [err, setErr] = useState(''), [prog, setProg] = useState<[number, number]>([0, 0])
   const [explode, setExplode] = useState(0), [spin, setSpin] = useState(true), [copiado, setCopiado] = useState(false)
+  const [candado, setCandado] = useState<Record<Fam, boolean>>({ hoja: false, guarda: false, mango: false, pomo: false, remate: false })
+  const rails = useRef<Partial<Record<Fam, HTMLDivElement | null>>>({})
   const api = useRef<SwordViewerApi | null>(null), pool = useRef<Worker[]>([]), verifier = useRef<Worker | null>(null), req = useRef(0)
   const cache = useRef(new Map<string, PartMsg>()), shown = useRef(new Set<string>())
   const optsRef = useRef(o), job = useRef<Job | null>(null), palRef = useRef({ acabado, acento })
@@ -95,7 +106,7 @@ export default function ArmeriaApp() {
 
   const paint = useCallback((a: SwordViewerApi) => {
     const A = ACABADOS[palRef.current.acabado], ac = ACENTOS[palRef.current.acento].color
-    a.setPalette({ hoja: A.hoja, guarda: A.guarda, mango: A.mango, pomo: A.pomo, incrustacion: ac, gema: ac, remate: ac, menuki: palRef.current.acabado === 'oro' ? '#d9b25a' : '#b58a35', varilla: '#9aa0a8', tuercas: '#c0c4ca', carbono: '#26282c', luz: ac })
+    a.setPalette({ hoja: A.hoja, guarda: A.guarda, mango: A.mango, 'mango-pulido': A.guarda, pomo: A.pomo, incrustacion: ac, gema: ac, remate: ac, menuki: palRef.current.acabado === 'oro' ? '#d9b25a' : '#b58a35', varilla: '#9aa0a8', tuercas: '#c0c4ca', carbono: '#26282c', separador: '#5a5e66', lastre: '#c0c4ca', luz: ac })
     a.setGlowGroups(GLOW)
   }, [])
 
@@ -152,7 +163,7 @@ export default function ArmeriaApp() {
         j.got[m.key] = m; j.pending--
         if (j.mode === 'view') {
           const s = j.M.list.find((q) => q.key === m.key)
-          if (s) { cache.current.set(cacheKey(s, j.opts, j.M.D.K, j.M.D.md.Lg), m); if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value as string) }
+          if (s) { cache.current.set(cacheKey(s, j.opts, j.M.D.K, j.M.D.md.Lg, j.M.D.pd.L), m); if (cache.current.size > 90) cache.current.delete(cache.current.keys().next().value as string) }
           if (api.current) { show(api.current, m, j.look); paint(api.current) }
         }
         setProg([j.want.length - j.pending, j.want.length])
@@ -175,7 +186,7 @@ export default function ArmeriaApp() {
     for (const s of M.list) look[s.key] = { group: s.group, explode: s.explode }
     const list = M.list.filter((s) => (mode === 'view' ? true : !!s.print && (!fam || s.fam === fam)))
     const got: Record<string, PartMsg> = {}, need: Spec[] = []
-    for (const s of list) { const c = mode === 'view' ? cache.current.get(cacheKey(s, optsRef.current, K, M.D.md.Lg)) : undefined; if (c) got[s.key] = c; else need.push(s) }
+    for (const s of list) { const c = mode === 'view' ? cache.current.get(cacheKey(s, optsRef.current, K, M.D.md.Lg, M.D.pd.L)) : undefined; if (c) got[s.key] = c; else need.push(s) }
     job.current = { req: id, mode, want: list.map((s) => s.key), got, pending: need.length, done: 0, look, fam, M, opts: optsRef.current }
     setProg([list.length - need.length, list.length]); setErr('')
     if (mode === 'view') { setV(null); if (api.current) { for (const p of Object.values(got)) show(api.current, p, look); paint(api.current) } }
@@ -185,12 +196,20 @@ export default function ArmeriaApp() {
     pool.current.forEach((w, i) => w.postMessage({ type: 'parts', req: id, opts: M.D.o, keys: parts[i], mode } satisfies VCmd))
   }, [show, paint])
 
-  // la combinación vive en la dirección (#H22-G02-M12-P06): se puede compartir
+  // la combinación vive en la dirección (#H22-G02-M12-P06-R05): se puede compartir. Sin remate (enlaces de
+  // la versión 1), el que el pomo trae de fábrica
   useEffect(() => {
-    const m = location.hash.match(/H(\d+)-G(\d+)-M(\d+)-P(\d+)/i)
-    if (m) setO((p) => cleanOpts({ ...p, sel: { h: +m[1], g: +m[2], m: +m[3], p: +m[4] } })) // eslint-disable-line react-hooks/set-state-in-effect -- la dirección solo existe en el cliente
+    const m = location.hash.match(/H(\d+)-G(\d+)-M(\d+)-P(\d+)(?:-R(\d+))?/i)
+    if (m) setO((p) => cleanOpts({ ...p, sel: { h: +m[1], g: +m[2], m: +m[3], p: +m[4], r: m[5] ? +m[5] : remateSugerido(+m[4]) } })) // eslint-disable-line react-hooks/set-state-in-effect -- la dirección solo existe en el cliente
   }, [])
   useEffect(() => { history.replaceState(null, '', `#${codigo(o.sel)}`) }, [o.sel])
+  // cada riel se corre hasta dejar a la vista la pieza elegida (al azar, firmadas, enlaces)
+  useEffect(() => {
+    for (const f of FAMILIAS) {
+      const rail = rails.current[f], btn = rail?.querySelector<HTMLElement>(`[data-id="${o.sel[selKey[f]]}"]`)
+      if (rail && btn) { const left = btn.offsetLeft - (rail.clientWidth - btn.clientWidth) / 2; if (Math.abs(rail.scrollLeft - left) > btn.clientWidth) rail.scrollTo({ left: Math.max(0, left), behavior: 'smooth' }) }
+    }
+  }, [o.sel])
   useEffect(() => {
     const t = setTimeout(() => { setBusy('ARMANDO…'); run('view') }, 200)
     return () => clearTimeout(t)
@@ -201,16 +220,33 @@ export default function ArmeriaApp() {
   useEffect(() => { const c = leerCalibraciones()[o.material]; setO((p) => ({ ...p, cal: c ? { desliza: c.desliza, presion: c.presion, paso: c.paso } : null })) }, [o.material]) // eslint-disable-line react-hooks/set-state-in-effect -- localStorage solo existe en el cliente
 
   const pick = (fam: Fam, id: number) => setO((p) => ({ ...p, sel: { ...p.sel, [selKey[fam]]: id } }))
+  // al azar: respeta los rieles con candado y el estilo; entre 400 combinaciones se queda con una que quede
+  // bien balanceada (60–125 mm de la guarda, con su lastre) y en proporción; si no hay, con la mejor
   const azar = () => {
-    const r = (fam: Fam) => { const all = (CATALOGO[fam] as { id: number; estilo: Estilo[] }[]).filter((x) => estilo === 'todos' || x.estilo.includes(estilo)); return all[Math.floor(Math.random() * all.length)].id }
-    setO((p) => ({ ...p, sel: { h: r('hoja'), g: r('guarda'), m: r('mango'), p: r('pomo') } }))
+    const pool = (fam: Fam) => (CATALOGO[fam] as { id: number; estilo: Estilo[] }[]).filter((x) => estilo === 'todos' || x.estilo.includes(estilo))
+    const r = (fam: Fam) => { const all = pool(fam).length ? pool(fam) : (CATALOGO[fam] as { id: number }[]); return all[Math.floor(Math.random() * all.length)].id }
+    const cur = o.sel, buenas: Sel[] = []
+    let mejor: { s: Sel; score: number } | null = null
+    for (let i = 0; i < 400 && buenas.length < 40; i++) {
+      const s = { ...cur }
+      for (const f of FAMILIAS) if (!candado[f]) s[selKey[f]] = r(f)
+      if (!candado.remate && Math.random() < 0.5) s.r = remateSugerido(s.p)
+      const b = balanceRapido(s, o.material), pr = proporcion(s)
+      if (!b) { mejor = { s, score: 0 }; break }
+      const score = Math.abs(b.puntoMm - 95) + (pr.ok ? 0 : 150)
+      if (pr.ok && b.puntoMm >= 60 && b.puntoMm <= 125) buenas.push(s)
+      if (!mejor || score < mejor.score) mejor = { s, score }
+    }
+    const elegida = buenas.length ? buenas[Math.floor(Math.random() * buenas.length)] : mejor!.s
+    setO((p) => ({ ...p, sel: elegida }))
     const acs = Object.keys(ACENTOS) as (keyof typeof ACENTOS)[]; setAcento(acs[Math.floor(Math.random() * acs.length)])
   }
   const exporting = busy.startsWith('PREPARANDO') || busy.includes('ALTA')
   const cod = codigo(o.sel)
   const printed = meta.list.filter((s) => s.print)
   const nPieces = printed.reduce((s, p) => s + (p.print?.count ?? 0), 0)
-  const partes: [Fam, { id: number; nombre: string; lema: string; estilo: Estilo[] }][] = [['hoja', D.hd], ['guarda', D.gd], ['mango', D.md], ['pomo', D.pd]]
+  const partes: [Fam, { id: number; nombre: string; lema: string; estilo: Estilo[] }][] = [['hoja', D.hd], ['guarda', D.gd], ['mango', D.md], ['pomo', D.pd], ['remate', D.rd]]
+  const rapido = D.rapido, prop = proporcion(o.sel)
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, minWidth: 0 }}>
@@ -247,7 +283,14 @@ export default function ArmeriaApp() {
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: 11.5, color: DIM, lineHeight: 1.8 }}>Largo total {D.total} mm · hoja {D.L} mm · mango {D.md.Lg} mm · {printed.length} archivos, {nPieces} piezas · varilla M5 de {Math.round(D.varillaX[1] - D.varillaX[0])} mm</div>
+            <div style={{ fontSize: 11.5, color: DIM, lineHeight: 1.8 }}>Largo total {D.total} mm · hoja {D.L} mm · mango {D.md.Lg} mm · {printed.length} archivos, {nPieces} piezas · varilla M5 de {Math.round(D.varillaX[1] - D.varillaX[0])} mm · carbono hasta el {Math.round((100 * D.GH.rodFin) / D.L)} % de la hoja</div>
+            {rapido && (
+              <div data-testid="balance-rapido" style={{ fontSize: 11.5, lineHeight: 1.7, color: '#c8daf0', borderLeft: `2px solid ${rapido.puntoMm <= 140 ? GREEN : AMBER}`, paddingLeft: 9 }}>
+                <b style={{ color: '#fff', fontWeight: 400 }}>{rapido.masaG} g · balance a {rapido.puntoMm} mm de la guarda</b>
+                {rapido.lastre.n > 0 ? ` con ${rapido.lastre.n} arandelas M5 de lastre en el mango (${rapido.lastre.gramos} g; sin ellas, ${rapido.lastre.puntoSin} mm)` : ' sin lastre'}
+                <span style={{ display: 'block', color: prop.ok ? FAINT : AMBER }}>{prop.ok ? 'Proporción hoja–mango equilibrada.' : `Ojo: ${prop.nota}.`}</span>
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button type="button" className="press" onClick={azar} disabled={exporting} style={{ minHeight: 40, padding: '0 14px', background: `linear-gradient(90deg,#1f6fd0,${ACC})`, color: '#04101c', border: 'none', fontFamily: mono, fontWeight: 700, fontSize: 11.5, letterSpacing: 1.4, cursor: 'pointer' }}>AL AZAR</button>
               <Chip on={copiado} onClick={() => { navigator.clipboard?.writeText(location.href).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1600) }).catch(() => {}) }} color={GREEN}>{copiado ? 'ENLACE COPIADO' : 'COPIAR ENLACE'}</Chip>
@@ -265,7 +308,7 @@ export default function ArmeriaApp() {
                 return <Chip key={f.nombre} on={on} title={f.lema} onClick={() => { setO((p) => ({ ...p, sel: f.sel })); setAcabado(f.acabado); setAcento(f.acento) }} color={ACENTOS[f.acento].color}>{f.nombre}</Chip>
               })}
             </div>
-            <p style={{ fontSize: 11, lineHeight: 1.7, color: FAINT, margin: 0 }}>Una por agente de NeoProxy, y tres más. Son solo cuatro códigos: cualquier pieza se cambia por otra del mismo riel.</p>
+            <p style={{ fontSize: 11, lineHeight: 1.7, color: FAINT, margin: 0 }}>Una por agente de NeoProxy, y seis más. Son solo cinco códigos: cualquier pieza se cambia por otra del mismo riel.</p>
           </section>
 
           <section style={{ ...card, display: 'grid', gap: 10 }}>
@@ -286,27 +329,28 @@ export default function ArmeriaApp() {
         </div>
       </div>
 
-      {/* rieles: 30 piezas por familia */}
+      {/* rieles: 40 piezas por familia y 12 remates */}
       {FAMS.map(({ fam, nombre, letra }) => {
         const items = CATALOGO[fam] as { id: number; nombre: string; lema: string; estilo: Estilo[] }[]
-        const cur = o.sel[selKey[fam]]
+        const cur = o.sel[selKey[fam]], n = items.length, rows = Math.ceil(n / SHEET.cols)
         return (
           <section key={fam} style={{ ...card, padding: '12px 12px 6px', minWidth: 0 }} aria-label={`Riel de ${nombre.toLowerCase()}s`}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-              <H>{nombre} · 30</H>
+              <H>{nombre} · {n}</H>
               <div style={{ display: 'flex', gap: 6 }}>
-                <Chip on={false} onClick={() => pick(fam, cur === 1 ? 30 : cur - 1)}>◀</Chip>
-                <span style={{ fontSize: 11.5, color: '#fff', alignSelf: 'center', minWidth: 160, textAlign: 'center' }}>{letra}{pad2(cur)} {items[cur - 1].nombre}</span>
-                <Chip on={false} onClick={() => pick(fam, cur === 30 ? 1 : cur + 1)}>▶</Chip>
+                <Chip on={candado[fam]} onClick={() => setCandado((c) => ({ ...c, [fam]: !c[fam] }))} color={AMBER} title="con candado, «al azar» no cambia esta pieza">{candado[fam] ? 'FIJA' : 'LIBRE'}</Chip>
+                <Chip on={false} onClick={() => pick(fam, cur === 1 ? n : cur - 1)}>◀</Chip>
+                <span style={{ fontSize: 11.5, color: '#fff', alignSelf: 'center', minWidth: 150, textAlign: 'center' }}>{letra}{pad2(cur)} {items[cur - 1].nombre}</span>
+                <Chip on={false} onClick={() => pick(fam, cur === n ? 1 : cur + 1)}>▶</Chip>
               </div>
             </div>
-            <div className="ar-rail" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 8, scrollSnapType: 'x proximity', minWidth: 0 }}>
+            <div className="ar-rail" ref={(el) => { rails.current[fam] = el }} style={{ position: 'relative', display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 8, scrollSnapType: 'x proximity', minWidth: 0 }}>
               {items.map((it) => {
                 const on = it.id === cur, fit = estilo === 'todos' || it.estilo.includes(estilo), k = it.id - 1
                 return (
-                  <button key={it.id} type="button" className="press" aria-pressed={on} title={it.lema} onClick={() => pick(fam, it.id)}
+                  <button key={it.id} type="button" className="press" data-id={it.id} aria-pressed={on} title={it.lema} onClick={() => pick(fam, it.id)}
                     style={{ flex: `0 0 ${CW}px`, scrollSnapAlign: 'start', padding: 0, background: on ? '#ffffff0e' : '#05080d', border: `1px solid ${on ? ACENTOS[acento].color : '#ffffff18'}`, cursor: 'pointer', opacity: fit ? 1 : 0.38, textAlign: 'left' }}>
-                    <span aria-hidden style={{ display: 'block', width: CW, height: CH, backgroundImage: `url(/arsenal/armeria/${fam}s.jpg)`, backgroundSize: `${SHEET.cols * CW}px ${5 * CH}px`, backgroundPosition: `-${(k % SHEET.cols) * CW}px -${Math.floor(k / SHEET.cols) * CH}px`, backgroundColor: '#05080d' }} />
+                    <span aria-hidden style={{ display: 'block', width: CW, height: CH, backgroundImage: `url(/arsenal/armeria/${fam}s.jpg)`, backgroundSize: `${SHEET.cols * CW}px ${rows * CH}px`, backgroundPosition: `-${(k % SHEET.cols) * CW}px -${Math.floor(k / SHEET.cols) * CH}px`, backgroundColor: '#05080d' }} />
                     <span style={{ display: 'block', padding: '4px 6px 6px', fontFamily: mono, fontSize: 10, letterSpacing: 0.8, color: on ? '#fff' : '#9fb4cc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{letra}{pad2(it.id)} {it.nombre}</span>
                   </button>
                 )
@@ -322,7 +366,7 @@ export default function ArmeriaApp() {
           {!v && <div style={{ fontSize: 11.5, color: FAINT }}>{busy ? 'Calculando piezas y midiendo encajes…' : '—'}</div>}
           {v && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 6, marginBottom: 4 }}>
-              {[['MASA', `${v.balance.masaG} g`], ['BALANCE', `${v.balance.puntoMm} mm`], ['INERCIA', `${v.balance.dinamica.inerciaKgCm2} kg·cm²`], ['PERCUSIÓN', `${v.balance.dinamica.percusionMm} mm`]].map(([k, x]) => (
+              {[['MASA', `${v.balance.masaG} g`], ['BALANCE', `${v.balance.puntoMm} mm`], ['LASTRE', v.balance.lastre && v.balance.lastre.n ? `${v.balance.lastre.n} arand.` : 'no lleva'], ['INERCIA', `${v.balance.dinamica.inerciaKgCm2} kg·cm²`], ['PERCUSIÓN', `${v.balance.dinamica.percusionMm} mm`]].map(([k, x]) => (
                 <div key={k} style={{ border: '1px solid #ffffff14', padding: '8px 10px' }}><div style={{ fontSize: 10, letterSpacing: 1.5, color: FAINT }}>{k}</div><div style={{ fontSize: 16, color: '#fff' }}>{x}</div></div>
               ))}
             </div>
@@ -342,7 +386,7 @@ export default function ArmeriaApp() {
             <button type="button" className="press" onClick={() => { setBusy('PREPARANDO STL EN ALTA RESOLUCIÓN…'); setV(null); run('export') }} disabled={!!busy} style={{ minHeight: 48, background: `linear-gradient(90deg,#1f6fd0,${ACC})`, color: '#04101c', border: 'none', fontFamily: mono, fontWeight: 700, fontSize: 12, letterSpacing: 1.5, cursor: busy ? 'default' : 'pointer', opacity: busy && !exporting ? 0.5 : 1 }}>
               {exporting ? `${busy}${prog[1] && prog[0] < prog[1] ? ` ${prog[0]}/${prog[1]}` : ''}` : 'LA ESPADA ENTERA (STL + JSON)'}
             </button>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 6 }}>
               {partes.map(([fam, d]) => (
                 <button key={fam} type="button" className="press" disabled={!!busy} onClick={() => { setBusy('PREPARANDO STL EN ALTA RESOLUCIÓN…'); run('export', fam) }} style={{ minHeight: 40, background: 'transparent', border: '1px solid #ffffff30', color: '#dce8f6', fontFamily: mono, fontSize: 10.5, letterSpacing: 1, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.5 : 1 }}>
                   SOLO {FAMS.find((f) => f.fam === fam)!.letra}{pad2(d.id)}

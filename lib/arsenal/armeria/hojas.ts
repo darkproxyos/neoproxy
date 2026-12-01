@@ -3,8 +3,9 @@
 // acanaladura, calados, sierra, placas, líneas de panel e incrustaciones de color.
 //
 // Se imprime en dos láminas (A arriba, B abajo, la cara de corte sobre la cama) y, si es más larga
-// que la cama, en tramos unidos por colas de milano desfasadas entre A y B. Una varilla de carbono
-// de 4 mm corre por adentro desde la espiga; la busca el generador donde la hoja es gruesa.
+// que la cama, en tramos unidos por colas de milano desfasadas entre A y B, con una junta en V en cada
+// corte. Por adentro corre una cadena de varillas de carbono (4 o 3 mm) desde la espiga hasta cerca de
+// la punta: cada varilla nace solapada con la anterior, así las hojas curvas también quedan armadas.
 
 import type { Fn3 } from '../dc'
 import { Poly, Line, Group, textLines, type Pt } from '../sdf2'
@@ -36,7 +37,12 @@ export type HojaDef = {
   incrustacion?: { forma: 'franja' | 'rombos' | 'runa' | 'punta'; u0: number; u1: number; w: number }
   contrafilo?: number                            // bisel del lomo cerca de la punta (fracción de L)
   hamon?: boolean                                // línea de temple grabada a lo largo del bisel
+  base?: BaseHoja                                // refuerzo mecánico pasado el ricasso
 }
+// bases: collar (banda maciza con pernos), blindaje (placa del lomo con pernos y línea de panel),
+// nervio (costilla central que se desvanece) y escalón (dos peldaños desde el ricasso)
+export type BaseHoja = 'collar' | 'blindaje' | 'nervio' | 'escalon'
+export type Varilla = { A: Pt; B: Pt; r: number; line: Line }
 
 const E0 = 0.5            // media espesor del filo (filo romo de 1 mm: pieza de exhibición)
 const STEP = 3
@@ -215,13 +221,63 @@ export function geomHoja(d: HojaDef) {
     return Math.max(H, E0)
   }
 
+  // dónde la superficie es bisel (filo, contrafilo, faceta de la punta): el visor la pule
+  const bisel = (x: number, y: number): boolean => {
+    const wl = w(Math.min(x, xt)), dE = edgeLine.d(x, y, 200), bev = Math.max(4, bis * wl)
+    if (x > xFacet) return true
+    if (doble) { if (Math.min(dE, upperLine.d(x, y, 200)) < (sec === 'diamante' ? wl / 2 : bev)) return true }
+    else if (dE < bev) return true
+    if (falsoLine) { const bF = 0.34 * wt * smooth((x - falsoX0) / Math.max(12, 0.5 * (L - falsoX0))); if (bF > 0.4 && falsoLine.d(x, y, 200) < bF) return true }
+    return false
+  }
+
+  // ---- base: refuerzo mecánico entre el ricasso y la hoja (crece sobre la cara, sin voladizos)
+  const bases: { poly: Poly; top: number; ch: number }[] = [], baseLines: { line: Line; top: number }[] = [], basePernos: { p: Pt; top: number }[] = []
+  let nervio: { line: Line; x0: number; x1: number; hw: number; h: number } | null = null
+  let xBase: number = XR
+  const banda = (x0: number, x1: number, lo: (x: number) => number, hi: (x: number) => number, punta = 0): Poly => {
+    const top: Pt[] = [], bot: Pt[] = []
+    for (let x = x0; x <= x1 + 0.01; x += 2) { top.push([x, hi(x)]); bot.push([x, lo(x)]) }
+    if (punta > 0) { const xp = x1 + punta; top.push([xp, (hi(xp) + lo(xp)) / 2 + (doble ? 0 : 0.35 * (hi(xp) - lo(xp)))]) }
+    return new Poly([...top, ...bot.reverse()])
+  }
+  if (d.base === 'collar') {
+    // banda maciza de borde a borde, con chaflanes, una ranura en V al medio y dos pernos
+    const x1 = XR + 18, top = Math.min(STD.R0.hz - 0.5, T + 1.3)
+    bases.push({ poly: banda(XR - 1, x1, (x) => yE(x) + 1.0, (x) => yS(x) - 1.0), top, ch: 0.9 })
+    baseLines.push({ line: new Line([[XR + 7.5, yE(XR + 7.5) - 2], [XR + 7.5, yS(XR + 7.5) + 2]]), top })
+    for (const v of doble ? [-0.2, 0.2] : [-0.1, 0.24]) basePernos.push({ p: [XR + 13, yc(XR + 13) + v * w(XR + 13)], top })
+    xBase = x1
+  } else if (d.base === 'blindaje') {
+    // placa del lomo (o del centro, en las de dos filos) con punta en chaflán, línea de panel y pernos
+    const x1 = XR + Math.max(44, Math.round(0.07 * L)), top = T + 1.2
+    const hi = (x: number) => (doble ? yc(x) + 0.24 * w(x) : yS(x) - 1.6), lo = (x: number) => (doble ? yc(x) - 0.24 * w(x) : yS(x) - 0.56 * w(x))
+    bases.push({ poly: banda(XR - 1, x1, lo, hi, 12), top, ch: 0.9 })
+    const ym = (x: number) => (hi(x) + lo(x)) / 2
+    baseLines.push({ line: new Line([[XR + 12, ym(XR + 12)], [x1 - 4, ym(x1 - 4)]]), top })
+    for (const x of [XR + 6, x1 + 2]) basePernos.push({ p: [x, ym(x)], top })
+    xBase = x1 + 12
+  } else if (d.base === 'nervio') {
+    // costilla central de sección triangular que nace del ricasso y se desvanece
+    const x1 = Math.round(0.3 * L), yy = (x: number) => yc(x) + (doble ? 0 : 0.16 * w(x)), pts: Pt[] = []
+    for (let x = XR - 1; x <= x1; x += 4) pts.push([x, yy(x)])
+    nervio = { line: new Line(pts), x0: XR - 1, x1, hw: 3.6, h: 1.4 }
+    xBase = XR + 20
+  } else if (d.base === 'escalon') {
+    // dos peldaños desde el ricasso, cada uno con su chaflán
+    const t1 = Math.min(STD.R0.hz - 0.4, T + 1.6), t2 = T + 0.8
+    bases.push({ poly: banda(XR - 1, XR + 7, (x) => yE(x) + 0.9, (x) => yS(x) - 0.9), top: t1, ch: 0.7 })
+    bases.push({ poly: banda(XR - 1, XR + 15, (x) => yE(x) + 1.8, (x) => yS(x) - 1.8), top: t2, ch: 0.7 })
+    xBase = XR + 15
+  }
+
   // ---- acanaladura, calados, placa, líneas, incrustación
   const fullerLines: Line[] = []
   if (d.acanaladura) {
     const a = d.acanaladura, offs = a.doble ? [a.off - a.w / Math.max(20, W) * 0.9, a.off + a.w / Math.max(20, W) * 0.9] : [a.off]
     for (const o of offs) {
       const pts: Pt[] = []
-      for (let x = a.u0 * L; x <= a.u1 * L; x += 4) pts.push([x, doble ? yc(x) + (o - 0.0) * w(x) * 0.5 : yS(x) - o * w(x)])
+      for (let x = Math.max(a.u0 * L, xBase + 6); x <= a.u1 * L; x += 4) pts.push([x, doble ? yc(x) + (o - 0.0) * w(x) * 0.5 : yS(x) - o * w(x)])
       fullerLines.push(new Line(pts))
     }
   }
@@ -258,7 +314,7 @@ export function geomHoja(d: HojaDef) {
   }
 
   const lineas: Line[] = []
-  const xl0 = STD.R0.x1 + 26
+  const xl0 = Math.max(STD.R0.x1 + 26, xBase + 10)
   if (d.lineas === 'circuito') {
     const o1 = doble ? 0.1 : 0.2, o2 = doble ? -0.1 : 0.42
     const a = xl0, b = L * 0.34, j = a + (b - a) * 0.45
@@ -316,39 +372,97 @@ export function geomHoja(d: HojaDef) {
     return H
   }
 
-  // ---- varilla de carbono: de la espiga hacia la punta, lo más lejos que se pueda, donde la hoja es gruesa.
-  // Primero de 4 mm; si no llega a un cuarto de la hoja, de 3 mm (hojas finas o con mucho relieve)
-  const A: Pt = [STD.carbono.x0, 0]
-  const buscar = (rc: number): Pt | null => {
-    const r = rc + 0.2
-    const libre = (x: number, y: number) => {
-      if (x < STD.R0.x1) return Math.abs(y) < STD.T0.hy - r - 1.2
-      if (outline.d(x, y, 30) > -(r + 1.6)) return false
-      if (calados && calados.d(x, y, 20) < r + 1.6) return false
-      for (const dy of [-0.7 * r, 0, 0.7 * r]) if (Htop(x, y + dy) < r + 1.0) return false
-      return true
+  // ---- varillas de carbono: una cadena de tramos rectos desde la espiga hasta cerca de la punta. Cada
+  // tramo llega lo más lejos que puede; el siguiente nace solapado 18–40 mm con el anterior, corrido en y
+  // con 1,6 mm de pared entre los dos canales. Primero de 4 mm; si no cabe, de 3 mm.
+  const xTope = L - 40
+  const libreDe = (r: number) => {
+    const cache = new Map<number, boolean>()
+    return (x: number, y: number) => {
+      const k = Math.round(x * 2) * 8192 + Math.round(y * 4) + 4096
+      let v = cache.get(k)
+      if (v === undefined) {
+        const rr = r + 0.35
+        if (x < STD.R0.x1) v = Math.abs(y) < STD.T0.hy - rr - 1.2
+        else if (outline.d(x, y, 30) > -(rr + 1.6)) v = false
+        else if (calados && calados.d(x, y, 20) < rr + 1.6) v = false
+        else { v = true; for (const dy of [-0.7 * rr, 0, 0.7 * rr]) if (Htop(x, y + dy) < rr + 1.0) { v = false; break } }
+        cache.set(k, v)
+      }
+      return v
     }
-    const cabe = (B: Pt) => { for (let x = A[0]; x <= B[0]; x += 3) { const y = A[1] + ((B[1] - A[1]) * (x - A[0])) / (B[0] - A[0]); if (!libre(x, y)) return false } return true }
-    for (let x = Math.round(0.62 * L); x >= 0.14 * L; x -= 8) {
-      const y0 = yc(x), span = w(x) / 2, pref = y0 + (doble ? 0 : 0.12 * w(x)), nn = Math.floor(span / 0.75)
-      const cand = Array.from({ length: 2 * nn + 1 }, (_, i) => y0 + (i - nn) * 0.75).sort((p, q) => Math.abs(p - pref) - Math.abs(q - pref))
-      for (const y of cand) if (cabe([x, y])) return [x, y]
+  }
+  const libres: Record<string, (x: number, y: number) => boolean> = { '2': libreDe(2), '1.5': libreDe(1.5) }
+  const cabe = (A: Pt, B: Pt, r: number) => {
+    const lib = libres[String(r)], len = B[0] - A[0]
+    if (!lib(B[0], B[1])) return false
+    for (const st of [24, 12, 6, 3]) for (let x = A[0]; x < B[0]; x += st) if (!lib(x, A[1] + ((B[1] - A[1]) * (x - A[0])) / len)) return false
+    return true
+  }
+  const candY = (x: number, pref: number) => { const y0 = yc(x), span = w(x) / 2, nn = Math.floor(span / 0.75); return Array.from({ length: 2 * nn + 1 }, (_, i) => y0 + (i - nn) * 0.75).sort((p, q) => Math.abs(p - pref) - Math.abs(q - pref)) }
+  const lejos = (A: Pt, r: number, xMin: number): Pt | null => {
+    for (let x = Math.round(xTope); x >= xMin; x -= 6) {
+      const pref = yc(x) + (doble ? 0 : 0.12 * w(x))
+      for (const y of candY(x, pref)) if (cabe(A, [x, y], r)) return [x, y]
     }
     return null
   }
-  let rr = 2, rodB = buscar(2)
-  if (!rodB || rodB[0] < 0.25 * L) { const b3 = buscar(1.5); if (b3 && (!rodB || b3[0] > rodB[0] + 40)) { rodB = b3; rr = 1.5 } }
-  const rodOk = !!rodB
-  const RB: Pt = rodB ?? [0.2 * L, yc(0.2 * L)]
-  const rodR = rr
-  const rod = new Line([A, RB])
-  const yRod = (x: number) => A[1] + ((RB[1] - A[1]) * (x - A[0])) / (RB[0] - A[0])
+  const segDist = (P: Varilla, A: Pt, B: Pt) => { let m = Infinity; for (let s = 0; s <= 1.0001; s += 0.05) m = Math.min(m, P.line.d(A[0] + (B[0] - A[0]) * s, A[1] + (B[1] - A[1]) * s, 40)); return m }
+  const rods: Varilla[] = []
+  {
+    const A: Pt = [STD.carbono.x0, 0]
+    let r = 2, B = lejos(A, 2, 0.14 * L)
+    if (!B || B[0] < 0.25 * L) { const b3 = lejos(A, 1.5, 0.14 * L); if (b3 && (!B || b3[0] > B[0] + 40)) { B = b3; r = 1.5 } }
+    if (B) rods.push({ A, B, r, line: new Line([A, B]) })
+  }
+  while (rods.length && rods.length < 5) {
+    const P = rods[rods.length - 1]
+    if (P.B[0] > xTope - 50) break
+    const sep = (A: Pt, B: Pt, r: number) => rods.every((Q) => segDist(Q, A, B) >= Q.r + r + 2 * 0.2 + 1.6)
+    let best: Varilla | null = null
+    // 1) solapada al costado de la anterior
+    for (const r of [2, 1.5]) {
+      for (const back of [20, 30, 40]) {
+        const sx = P.B[0] - back, need = P.r + r + 2 * 0.2 + 1.6
+        const lib = libres[String(r)], yP = P.A[1] + ((P.B[1] - P.A[1]) * (sx - P.A[0])) / (P.B[0] - P.A[0])
+        const ys = candY(sx, yc(sx)).filter((y) => Math.abs(y - yP) >= need && lib(sx, y)).slice(0, 4)
+        for (const y of ys) {
+          const A: Pt = [sx, y], B = lejos(A, r, Math.max(sx + 50, (best?.B[0] ?? -Infinity) + 6, P.B[0] + 30))
+          if (B && sep(A, B, r)) best = { A, B, r, line: new Line([A, B]) }
+        }
+      }
+      if (best) break
+    }
+    // 2) a continuación, punta con punta (1,6 mm de pared entre los canales); si hay un obstáculo
+    //    (calados en el eje), la siguiente empieza pasado el obstáculo
+    if (!best) for (let sx = P.B[0] + P.r + 2.4 + 2; sx < xTope - 60 && !best; sx += sx < P.B[0] + 24 ? 2 : 8) {
+      for (const r of [2, 1.5]) {
+        const lib = libres[String(r)], ys = candY(sx, P.B[1]).filter((y) => lib(sx, y)).slice(0, 4)
+        for (const y of ys) {
+          const A: Pt = [sx + r, y], B = lejos(A, r, A[0] + 60)
+          if (B && sep(A, B, r) && (!best || B[0] > best.B[0])) best = { A, B, r, line: new Line([A, B]) }
+        }
+        if (best) break
+      }
+    }
+    if (!best) break
+    rods.push(best)
+  }
+  const rodOk = rods.length > 0
+  if (!rodOk) { const A: Pt = [STD.carbono.x0, 0], B: Pt = [0.2 * L, yc(0.2 * L)]; rods.push({ A, B, r: 2, line: new Line([A, B]) }) }
+  // la varilla que pasa por x (la que tiene más largo a los dos lados), para alinear las colas de milano
+  const yRodAt = (x: number, margen = 6): number | null => {
+    let bestY: number | null = null, bestM = margen
+    for (const R of rods) { const m = Math.min(x - R.A[0], R.B[0] - x); if (m >= bestM) { bestM = m; bestY = R.A[1] + ((R.B[1] - R.A[1]) * (x - R.A[0])) / (R.B[0] - R.A[0]) } }
+    return bestY
+  }
+  const rodFin = rods[rods.length - 1].B[0]
 
   const yMin = Math.min(...outline.y) - 1, yMax = Math.max(...outline.y) + 1
-  const alto = Math.max(T, ...(d.placa ? [T + d.placa.alto] : [])) + 0.6
+  const alto = Math.max(T, ...(d.placa ? [T + d.placa.alto] : []), ...bases.map((q) => q.top + 1.4)) + 0.6
   return {
-    d, L, W, T, S, doble, yc, w, yE, yS, xt, wt, P, outline, edgeLine, upperLine, falsoLine, Hs, Htop, fullers, calados, placa, placaLine, pernos, grooves, incr,
-    rod, rodA: A, rodB: RB, rodOk, rodR, yRod, yMin, yMax, alto,
+    d, L, W, T, S, doble, yc, w, yE, yS, xt, wt, P, outline, edgeLine, upperLine, falsoLine, Hs, Htop, bisel, fullers, calados, placa, placaLine, pernos, grooves, incr,
+    rods, rodOk, yRodAt, rodFin, bases, baseLines, basePernos, nervio, xBase, yMin, yMax, alto,
   }
 }
 
@@ -362,7 +476,8 @@ export function tramosHoja(G: GeomHoja, bed: number): Tramos {
   const { L, d } = G, Dd = 8.6
   const capB = capacity(bed, G.yMax - G.yMin + 2)
   // dónde no cortar: espiga y ricasso, calados, muescas, la placa, la incrustación, la punta y el fin de la varilla
-  const zonas: [number, number][] = [[STD.T0.x0 - 5, STD.R0.x1 + 40], [L - Math.max(60, d.pL * L + 24), L + 10], [G.rodB[0] - 9, G.rodB[0] + 9]]
+  const zonas: [number, number][] = [[STD.T0.x0 - 5, Math.max(STD.R0.x1 + 40, G.xBase + 14)], [L - Math.max(60, d.pL * L + 24), L + 10]]
+  for (const R of G.rods) { zonas.push([R.B[0] - 9, R.B[0] + 9]); if (R.A[0] > 0) zonas.push([R.A[0] - 9, R.A[0] + 9]) }
   for (const c of d.calados ?? []) zonas.push([c.u * L - c.l / 2 - 9, c.u * L + c.l / 2 + 9])
   for (const m of d.muescas ?? []) zonas.push([m.u * L - m.w / 2 - 12, m.u * L + m.w / 2 + 12])
   if (d.placa) zonas.push([d.placa.u0 * L - 10, d.placa.u0 * L + 14], [d.placa.u1 * L - 14, d.placa.u1 * L + 10])
@@ -410,7 +525,7 @@ export function tramosHoja(G: GeomHoja, bed: number): Tramos {
   }
   const tabY = (x: number) => {
     const [lo, hi] = band(x), [lo2, hi2] = band(x + Dd), a = Math.max(lo, lo2), b = Math.min(hi, hi2), hw = tabW(x) / 2 + 0.3 + 1.2
-    const want = x < G.rodB[0] - 6 ? G.yRod(x) : (a + b) / 2
+    const want = G.yRodAt(x + Dd / 2, Dd / 2 + 6) ?? (a + b) / 2
     return clamp(want, a + hw, Math.max(a + hw, b - hw))
   }
   const tabs = (b: number) => { const w1 = Math.max(5, tabW(b)), yc = tabY(b); return new Poly([[b - 2, yc - 0.3 * w1], [b, yc - 0.3 * w1], [b + Dd, yc - w1 / 2], [b + Dd, yc + w1 / 2], [b, yc + 0.3 * w1], [b - 2, yc + 0.3 * w1]]) }
@@ -426,8 +541,14 @@ export function campoHoja(G: GeomHoja, Tr: Tramos | null, K: Ctx, side: 'A' | 'B
   const lo = k === 0 ? -1e9 : b[k] + c / 2, hi = k === n - 1 ? 1e9 : b[k + 1] - c / 2
   const tab = Tr && k < n - 1 ? Tr.tabs(b[k + 1]) : null, sock = Tr && k > 0 ? Tr.tabs(b[k]) : null
   const raiz = raizHoja(K)
-  const lab = rotulo ? new Group(textLines(`H${String(d.id).padStart(2, '0')}${side}${k + 1}`, k === 0 ? -56 : b[k] + Tr!.Dd + 6, k === 0 ? 3.2 : G.yRod(Math.min(b[k] + 14, G.rodB[0])) + (G.yRod(Math.min(b[k] + 14, G.rodB[0])) > G.yc(b[k] + 14) ? -7 : 4), 4, side === 'A').lines) : null
+  let lab: Group<Line> | null = null
+  if (rotulo) {
+    const xl = k === 0 ? -56 : b[k] + Tr!.Dd + 6, yr = k === 0 ? null : G.yRodAt(xl + 8, 2)
+    const yl = k === 0 ? 3.2 : yr !== null ? yr + (yr > G.yc(xl + 8) ? -7 : 4) : G.yc(xl + 8) - 2
+    lab = new Group(textLines(`H${String(d.id).padStart(2, '0')}${side}${k + 1}`, xl, yl, 4, side === 'A').lines)
+  }
   const fw = d.acanaladura?.w ?? 0, fdep = d.acanaladura?.dep ?? 0, plateTop = T + (d.placa?.alto ?? 0)
+  const nR = Math.min(3, G.rods.length), xBz = G.xBase + 16, nv = G.nervio
   return memo((x, y, t) => {
     let dS = Math.max(lo - x, x - hi)
     if (tab) dS = Math.min(dS, tab.d(x, y, 6))
@@ -441,22 +562,34 @@ export function campoHoja(G: GeomHoja, Tr: Tramos | null, K: Ctx, side: 'A' | 'B
     t[6] = G.placa ? G.placa.d(x, y, 4) : 1e9
     t[7] = G.placaLine ? G.placaLine.d(x, y, 3) : 1e9
     t[8] = G.incr ? G.incr.d(x, y, 4) : 1e9
-    t[9] = G.rod.d(x, y, 6)
-    t[10] = lab ? lab.d(x, y, 3) : 1e9
+    for (let i = 0; i < 3; i++) t[9 + i] = i < nR ? G.rods[i].line.d(x, y, 6) : 1e9
+    t[12] = lab ? lab.d(x, y, 3) : 1e9
+    const near = x < xBz
+    for (let i = 0; i < 2; i++) t[13 + i] = near && G.bases[i] ? G.bases[i].poly.d(x, y, 4) : 1e9
+    let bl = 1e9; if (near) for (const q of G.baseLines) bl = Math.min(bl, q.line.d(x, y, 3)); t[15] = bl
+    t[16] = nv && x < nv.x1 + 2 ? nv.line.d(x, y, 6) : 1e9
   }, (t, x, y, z) => {
     let f = Math.max(t[1], z - t[2])
-    if (t[6] < 2) f = Math.min(f, Math.max(slab(t[6], z, plateTop, 0.7), -z))
+    if (t[6] < 2) f = Math.min(f, slab(t[6], z, plateTop, 0.7))
+    // base: collar, blindaje, nervio o escalón, sobre la cara
+    for (let i = 0; i < 2; i++) if (t[13 + i] < 2) { const q = G.bases[i]; f = Math.min(f, slab(Math.max(t[13 + i], t[1]), z, q.top, q.ch)) }
+    if (t[15] < 1) for (const q of G.baseLines) f = vgroove(f, t[15], z, q.top, 0.45)
+    if (x < xBz) for (const q of G.basePernos) f = bolt(f, x, y, z, q.p[0], q.p[1], 2.2, q.top, 1.0)
+    if (nv && t[16] < nv.hw) { const hh = nv.h * smooth((nv.x1 - x) / (0.7 * (nv.x1 - nv.x0))); if (hh > 0.05) f = Math.min(f, Math.max(t[1] + 1.5, z - (t[2] + hh * (1 - t[16] / nv.hw)))) }
     f = Math.min(f, raiz(x, y, z))
-    f = Math.max(f, -z)
     if (t[3] < 3) f = hole(f, t[3], z, t[2], 0.8)
     if (t[4] < fw) f = fuller(f, t[4], z, t[2], fw, fdep)
     if (t[5] < 1) f = vgroove(f, t[5], z, t[2], 0.45)
     if (t[7] < 1) f = vgroove(f, t[7], z, plateTop, 0.45)
     for (const [px, py] of G.pernos) f = bolt(f, x, y, z, px, py, 2.4, plateTop, 1.2)
     if (t[8] < 1) f = pocket(f, t[8], z, t[2], 1.0)
-    f = Math.max(f, G.rodR + c - Math.hypot(t[9], z))
-    if (t[10] < 1) f = Math.max(f, Math.min(0.32 - t[10], 0.45 - z))
-    return Math.max(f, t[0])
+    for (let i = 0; i < nR; i++) f = Math.max(f, G.rods[i].r + c - Math.hypot(t[9 + i], z))
+    if (t[12] < 1) f = Math.max(f, Math.min(0.32 - t[12], 0.45 - z))
+    // corte del tramo con junta en V: un chaflán de 45° entre la superficie y la cara de corte. Pegadas las
+    // dos piezas, la unión queda como una línea de panel en lugar de una rendija
+    let g = Math.max(f, t[0])
+    if (t[0] > -1.6 && t[0] < 1) g = Math.max(g, (t[0] + f + Math.min(0.5, 0.4 * t[2])) / SQ2)
+    return Math.max(g, -z)
   })
 }
 
