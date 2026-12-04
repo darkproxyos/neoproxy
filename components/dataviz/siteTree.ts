@@ -66,6 +66,12 @@ export const SITE_TREE: SiteNode = {
             { name: 'PROBETA DE HOLGURAS', href: '/arsenal/espadas/probeta' },
           ],
         },
+        {
+          name: 'ARSENAL · MÁSCARAS', href: '/arsenal/mascaras/vigia',
+          children: [
+            { name: 'VIGÍA', href: '/arsenal/mascaras/vigia' },
+          ],
+        },
       ],
     },
     {

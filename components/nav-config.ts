@@ -42,6 +42,7 @@ export const navConfig: NavEntry[] = [
       // vive ahí adentro como NPX-01. La vieja galería /arsenal sigue oculta
       // del menú a pedido explícito (la página sigue viva).
       { label: 'Arsenal · espadas', href: '/arsenal/espadas', live: true },
+      { label: 'Arsenal · máscaras', href: '/arsenal/mascaras/vigia', live: true },
     ],
   },
   // SUSTRATO: sección completa de electrónica/robótica pedida explícita
