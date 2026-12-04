@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="143.4mm" height="47.0mm" viewBox="0 0 143.4 47.0">
-<!-- NPX-M10 mica de ojos, escala 1:1 (mm). Contorno proyectado de frente + 1.4 mm; cortar en PET o acrílico de 0,5 a 1 mm y ajustar al calce. -->
+<!-- NPX-M11 mica de ojos, escala 1:1 (mm). Contorno proyectado de frente + 1.4 mm; cortar en PET o acrílico de 0,5 a 1 mm y ajustar al calce. -->
 <path d="M 83.85,27.45 L 91.02,37.01 L 116.25,35.96 L 133.40,20.95 L 128.53,10.00 L 95.01,16.28 Z" fill="none" stroke="black" stroke-width="0.2"/>
 <path d="M 59.55,27.45 L 52.38,37.01 L 27.15,35.96 L 10.00,20.95 L 14.87,10.00 L 48.38,16.28 Z" fill="none" stroke="black" stroke-width="0.2"/>
 <path d="M 5,42.0 L 15,42.0" stroke="red" stroke-width="0.3"/><text x="16" y="43.0" font-size="3">10 mm</text>
