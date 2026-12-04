@@ -67,8 +67,9 @@ export const SITE_TREE: SiteNode = {
           ],
         },
         {
-          name: 'ARSENAL · MÁSCARAS', href: '/arsenal/mascaras/larva',
+          name: 'ARSENAL · MÁSCARAS', href: '/arsenal/mascaras/vigia',
           children: [
+            { name: 'VIGÍA', href: '/arsenal/mascaras/vigia' },
             { name: 'LARVA', href: '/arsenal/mascaras/larva' },
           ],
         },
