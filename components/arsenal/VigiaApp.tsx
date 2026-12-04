@@ -1,8 +1,9 @@
 'use client'
 
-// NPX-M11 VIGÍA — visor de la máscara. La malla se genera fuera de la web (campos de distancia en Python,
+// NPX-M12 VIGÍA — visor de la máscara. La malla se genera fuera de la web (campos de distancia en Python,
 // dual contouring y simplificación por error cuadrático sin vueltas de triángulos) y llega como un binario
-// compacto: posiciones en 16 bits y triángulos indexados, en tres partes (placas, base hundida e insertos).
+// compacto: posiciones en 16 bits y triángulos indexados, en seis partes (placas, base hundida, insertos,
+// acentos rojos, lentes de los ojos y lente del sensor, que brilla).
 // Acá se calculan las normales con quiebre en las aristas vivas.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -13,18 +14,21 @@ const SwordViewer = dynamic(() => import('./SwordViewer'), { ssr: false })
 
 const mono = "'Space Mono', monospace"
 const RED = '#ff3b3b', GREEN = '#7cf0b0', AMBER = '#e0b070', DIM = '#8fa8c4', FAINT = '#6f86a3'
-const SRC = '/arsenal/npx-m11/m11.bin'
+const SRC = '/arsenal/npx-m12/m12.bin'
 
 // acabados de cada parte en el modo PBR
 const FINISH: Record<string, Finish> = {
   placas: { spec: 0.3, pow: 30, emis: 0.0, metal: 0.02, rough: 0.55, wear: false },
   base: { spec: 0.25, pow: 20, emis: 0.02, metal: 0.04, rough: 0.55, wear: false },
   insertos: { spec: 0.45, pow: 44, emis: 0.03, metal: 0.35, rough: 0.36, wear: false },
+  acentos: { spec: 0.4, pow: 40, emis: 0.06, metal: 0.1, rough: 0.4, wear: false },
+  lentes: { spec: 0.9, pow: 120, emis: 0.0, metal: 0.0, rough: 0.06, wear: false },
+  sensor: { spec: 0.6, pow: 80, emis: 1.8, metal: 0.0, rough: 0.2, wear: false },
 }
 const ACABADOS = {
-  bicolor: { nombre: 'BLANCO Y NEGRO', paleta: { placas: '#b9bcc0', base: '#16171a', insertos: '#3b3e44' } },
-  gris: { nombre: 'GRIS DE IMPRESIÓN', paleta: { placas: '#80848b', base: '#80848b', insertos: '#eeeeee' } },
-  negro: { nombre: 'NEGRO MATE', paleta: { placas: '#222327', base: '#18191c', insertos: '#e6e6e6' } },
+  bicolor: { nombre: 'BLANCO Y NEGRO', paleta: { placas: '#b9bcc0', base: '#16171a', insertos: '#3b3e44', acentos: '#c81e1e', lentes: '#0b0d12', sensor: '#ff2a1a' } },
+  gris: { nombre: 'GRIS DE IMPRESIÓN', paleta: { placas: '#80848b', base: '#80848b', insertos: '#eeeeee', acentos: '#eeeeee', lentes: '#20242c', sensor: '#ff2a1a' } },
+  negro: { nombre: 'NEGRO MATE', paleta: { placas: '#222327', base: '#18191c', insertos: '#e6e6e6', acentos: '#c81e1e', lentes: '#0b0d12', sensor: '#ff2a1a' } },
 } as const
 type Acabado = keyof typeof ACABADOS
 
@@ -108,9 +112,9 @@ export default function VigiaApp() {
     if (!a || !d) return
     a.begin(d.c, d.r)
     for (const [k, v] of Object.entries(d.parts)) {
-      a.addPart({ key: k, group: k, explode: k === 'insertos' ? [0, 0, -1] : [0, 0, 0], view: { P: v.P, N: v.N, gP: new Float32Array(0), gN: new Float32Array(0), lines: new Float32Array(0) } })
+      a.addPart({ key: k, group: k, explode: k === 'insertos' || k === 'acentos' ? [0, 0, -1] : k === 'lentes' ? [0, 0, 1] : [0, 0, 0], view: { P: v.P, N: v.N, gP: new Float32Array(0), gN: new Float32Array(0), lines: new Float32Array(0) } })
     }
-    a.setPalette(ACABADOS[acabado].paleta); a.setGlow(false); a.setSpin(spin); a.setExplode(sep ? 0.6 : 0)
+    a.setPalette(ACABADOS[acabado].paleta); a.setGlowGroups(['sensor']); a.setGlow(true); a.setSpin(spin); a.setExplode(sep ? 0.6 : 0)
   }, [acabado, spin, sep])
 
   useEffect(() => {
@@ -142,7 +146,7 @@ export default function VigiaApp() {
       <div style={{ position: 'relative', height: 'min(72vh, 680px)', minHeight: 360, background: 'radial-gradient(circle at 50% 42%, #1a1c21 0%, #030405 78%)', border: '1px solid #ffffff14' }}>
         <SwordViewer onReady={onReady} finish={FINISH} look="pbr" initialAlpha={FRONT + 0.75} />
         <div role="status" style={{ position: 'absolute', left: 10, top: 10, fontSize: 10.5, letterSpacing: 1.6, color: estado === 'listo' ? GREEN : estado === 'error' ? RED : AMBER, background: 'rgba(3,6,10,.72)', padding: '5px 9px', border: '1px solid #ffffff1e' }}>
-          {estado === 'cargando' ? '● CARGANDO MALLA · 4,1 MB' : estado === 'error' ? '● NO SE PUDO CARGAR LA MALLA' : `● ${(tris / 1000).toFixed(0)} MIL TRIÁNGULOS · VISTA LIVIANA`}
+          {estado === 'cargando' ? '● CARGANDO MALLA · 4,7 MB' : estado === 'error' ? '● NO SE PUDO CARGAR LA MALLA' : `● ${(tris / 1000).toFixed(0)} MIL TRIÁNGULOS · VISTA LIVIANA`}
         </div>
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -156,7 +160,7 @@ export default function VigiaApp() {
         <Chip on={sep} onClick={() => setSep((x) => !x)} color={GREEN}>SEPARAR INSERTOS</Chip>
       </div>
       <p style={{ fontSize: 11, lineHeight: 1.8, color: DIM, margin: 0 }}>
-        La vista es una versión liviana de la malla de impresión (875 mil triángulos), reducida para el navegador sin redondear los cantos. En blanco y negro, lo blanco son las placas y lo negro la base hundida: es también la guía para enmascarar al pintar.
+        La vista es una versión liviana de la malla de impresión (914 mil triángulos), reducida para el navegador sin redondear los cantos. En blanco y negro, lo blanco son las placas y lo negro la base hundida: es también la guía para enmascarar al pintar.
       </p>
     </div>
   )
