@@ -1,8 +1,9 @@
 'use client'
 
-// NPX-M10 VIGÍA — visor de la máscara. La malla se genera fuera de la web (campos de distancia en Python y
-// OpenVDB) y llega como un binario compacto: posiciones en 16 bits y triángulos indexados, en tres partes
-// (placas, base hundida e insertos). Acá se calculan las normales con quiebre en las aristas vivas.
+// NPX-M11 VIGÍA — visor de la máscara. La malla se genera fuera de la web (campos de distancia en Python,
+// dual contouring y simplificación por error cuadrático sin vueltas de triángulos) y llega como un binario
+// compacto: posiciones en 16 bits y triángulos indexados, en tres partes (placas, base hundida e insertos).
+// Acá se calculan las normales con quiebre en las aristas vivas.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
@@ -12,7 +13,7 @@ const SwordViewer = dynamic(() => import('./SwordViewer'), { ssr: false })
 
 const mono = "'Space Mono', monospace"
 const RED = '#ff3b3b', GREEN = '#7cf0b0', AMBER = '#e0b070', DIM = '#8fa8c4', FAINT = '#6f86a3'
-const SRC = '/arsenal/npx-m10/m10.bin'
+const SRC = '/arsenal/npx-m11/m11.bin'
 
 // acabados de cada parte en el modo PBR
 const FINISH: Record<string, Finish> = {
@@ -141,7 +142,7 @@ export default function VigiaApp() {
       <div style={{ position: 'relative', height: 'min(72vh, 680px)', minHeight: 360, background: 'radial-gradient(circle at 50% 42%, #1a1c21 0%, #030405 78%)', border: '1px solid #ffffff14' }}>
         <SwordViewer onReady={onReady} finish={FINISH} look="pbr" initialAlpha={FRONT + 0.75} />
         <div role="status" style={{ position: 'absolute', left: 10, top: 10, fontSize: 10.5, letterSpacing: 1.6, color: estado === 'listo' ? GREEN : estado === 'error' ? RED : AMBER, background: 'rgba(3,6,10,.72)', padding: '5px 9px', border: '1px solid #ffffff1e' }}>
-          {estado === 'cargando' ? '● CARGANDO MALLA · 2,5 MB' : estado === 'error' ? '● NO SE PUDO CARGAR LA MALLA' : `● ${(tris / 1000).toFixed(0)} MIL TRIÁNGULOS · VISTA LIVIANA`}
+          {estado === 'cargando' ? '● CARGANDO MALLA · 4,1 MB' : estado === 'error' ? '● NO SE PUDO CARGAR LA MALLA' : `● ${(tris / 1000).toFixed(0)} MIL TRIÁNGULOS · VISTA LIVIANA`}
         </div>
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -155,7 +156,7 @@ export default function VigiaApp() {
         <Chip on={sep} onClick={() => setSep((x) => !x)} color={GREEN}>SEPARAR INSERTOS</Chip>
       </div>
       <p style={{ fontSize: 11, lineHeight: 1.8, color: DIM, margin: 0 }}>
-        La vista es una versión liviana de la malla de impresión (1,04 millones de triángulos), reducida para el navegador. En blanco y negro, lo blanco son las placas y lo negro la base hundida: es también la guía para enmascarar al pintar.
+        La vista es una versión liviana de la malla de impresión (875 mil triángulos), reducida para el navegador sin redondear los cantos. En blanco y negro, lo blanco son las placas y lo negro la base hundida: es también la guía para enmascarar al pintar.
       </p>
     </div>
   )
