@@ -42,8 +42,8 @@ export default function EspadasPage() {
           <span style={{ color: '#a9bdd4' }}>Antes de imprimir una espada: una placa de media hora mide cómo encajan las piezas en tu impresora, y los generadores lo usan.</span>
         </Link>
         <Link href="/arsenal/mascaras/vigia" className="press" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', margin: '-22px 0 32px', padding: '12px 16px', border: '1px solid #ff3b3b66', background: '#0c0405', color: '#f0d6d6', textDecoration: 'none', fontSize: 12, lineHeight: 1.7 }}>
-          <span style={{ color: '#ff3b3b', letterSpacing: 3 }}>MÁSCARAS ▸ NPX-M12 VIGÍA</span>
-          <span style={{ color: '#a9bdd4' }}>Máscara táctica de placas en una sola pieza: ojos con mica, respirador perforado, filtros y mangueras.</span>
+          <span style={{ color: '#ff3b3b', letterSpacing: 3 }}>MÁSCARAS ▸ NPX-M13 VIGÍA</span>
+          <span style={{ color: '#a9bdd4' }}>Máscara táctica de placas en una sola pieza, y tres ediciones de agente: Snake, G∃NOS y TR1CK5T3R.</span>
         </Link>
 
         <section style={{ display: 'grid', gap: 22 }}>
