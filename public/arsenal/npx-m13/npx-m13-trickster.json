@@ -1,13 +1,9 @@
 {
- "part": "NPX-M12 VIGÍA",
+ "part": "NPX-M13 · TR1CK5T3R",
  "mesher": "dual contouring",
  "voxel": 0.3,
  "gap": 2.4,
- "grow": 4.0,
- "recess": 1.8,
- "chamfer": 1.1,
- "wall": 3.4,
- "clear": 3.0,
+ "brow": "dos mitades, junta central 2.4 mm",
  "marks": [
   [
    0,
@@ -20,25 +16,24 @@
    3,
    -40,
    27,
-   "VIGIA",
+   "TR1CK5T3R",
+   3.4
+  ],
+  [
+   9,
+   -63,
+   -54,
+   "M13",
    4.0
   ],
   [
    9,
-   -62,
+   63,
    -54,
-   "M12",
-   4.0
-  ],
-  [
-   9,
-   62,
-   -54,
-   "07",
-   4.0
+   "??",
+   4.6
   ]
  ],
- "panel_lines": [],
  "sensor": {
   "base": [
    -76.0,
@@ -54,6 +49,203 @@
   "v": 28,
   "r": 7.2,
   "L": 15.0
+ },
+ "style": {
+  "agente": "Trickster",
+  "rol": "EXPLORACIÓN // ROMPE",
+  "franjas": [
+   {
+    "z": 33.0,
+    "alto": 7.0,
+    "x_desde": 12.0,
+    "corrimiento": 4.0
+   },
+   {
+    "z": 2.0,
+    "alto": 4.4,
+    "x_desde": 40.0,
+    "corrimiento": 3.6
+   },
+   {
+    "z": -17.0,
+    "alto": 6.0,
+    "x_desde": 26.0,
+    "corrimiento": 3.2
+   },
+   {
+    "z": -54.0,
+    "alto": 8.0,
+    "x_desde": 18.0,
+    "corrimiento": 4.6
+   },
+   {
+    "z": -86.0,
+    "alto": 5.2,
+    "x_desde": 30.0,
+    "corrimiento": 2.8
+   }
+  ],
+  "grieta": [
+   [
+    [
+     -5,
+     80
+    ],
+    [
+     -11,
+     71
+    ],
+    [
+     -8,
+     64
+    ],
+    [
+     -16,
+     55
+    ],
+    [
+     -13,
+     47
+    ],
+    [
+     -21,
+     38
+    ],
+    [
+     -16,
+     31
+    ],
+    [
+     -19,
+     24
+    ],
+    [
+     -15,
+     16
+    ]
+   ],
+   [
+    [
+     -13,
+     47
+    ],
+    [
+     -6,
+     43
+    ]
+   ],
+   [
+    [
+     -16,
+     55
+    ],
+    [
+     -24,
+     58
+    ]
+   ],
+   [
+    [
+     -30,
+     -12
+    ],
+    [
+     -27,
+     -20
+    ],
+    [
+     -34,
+     -28
+    ],
+    [
+     -31,
+     -36
+    ],
+    [
+     -39,
+     -45
+    ],
+    [
+     -36,
+     -52
+    ]
+   ],
+   [
+    [
+     -34,
+     -28
+    ],
+    [
+     -42,
+     -27
+    ]
+   ]
+  ],
+  "naipes": [
+   [
+    "pica",
+    0
+   ],
+   [
+    "diamante",
+    4
+   ],
+   [
+    "trebol",
+    1
+   ],
+   [
+    "corazon",
+    1
+   ]
+  ],
+  "diamante": {
+   "x": -37.0,
+   "z": 2.0,
+   "hx": 15.5,
+   "hz": 11.5,
+   "rim": 2.8,
+   "rim_h": 4.0
+  },
+  "colores": {
+   "placas": "violeta",
+   "franjas": "verde neón",
+   "base": "negro",
+   "naipes": "verde neón",
+   "lentes": "verde / violeta"
+  },
+  "dado": {
+   "centro": [
+    -89.21,
+    55.46,
+    28.64
+   ],
+   "s": 7.0,
+   "post_r": 3.2,
+   "post_L": 4.0,
+   "rot": [
+    28,
+    -22,
+    37
+   ],
+   "pip_r": 1.2
+  },
+  "agujeros": 53,
+  "naipe": {
+   "base": [
+    -44.0,
+    75.27,
+    60.0
+   ],
+   "u": 44,
+   "v": 60,
+   "tilt": -14.0,
+   "w": 24.0,
+   "h": 34.0,
+   "t": 1.4,
+   "lift": 2.6,
+   "sink": 2.6
+  }
  },
  "plates": [
   {
@@ -145,7 +337,7 @@
    "view": "front",
    "poly": [
     [
-     0,
+     1.2,
      9
     ],
     [
@@ -173,12 +365,12 @@
      34
     ],
     [
-     0,
+     1.2,
      35
     ]
    ],
    "h": 3.6,
-   "roof": "('max', [0, 1])"
+   "roof": "0"
   },
   {
    "view": "front",
@@ -453,37 +645,28 @@
   }
  ],
  "meshes": {
-  "holgura_min_mm": 3.6,
+  "holgura_min_mm": 3.0,
   "mascara": {
-   "tris": 4762676,
+   "tris": 5472676,
    "components": 1,
-   "specks_removed": 70,
+   "specks_removed": 101,
    "no_manifold": 0,
-   "vol_cm3": 297.19
+   "vol_cm3": 299.65,
+   "nota": "recontado con el etiquetado convergido (211 iteraciones): 1 cuerpo cerrado, 0 aristas abiertas"
   },
   "mascara_ins": {
-   "tris": 76888,
-   "components": 13,
+   "tris": 129756,
+   "components": 17,
    "specks_removed": 0,
    "no_manifold": 0,
-   "vol_cm3": 1.49
+   "vol_cm3": 2.49
   },
   "lentes": {
-   "tris": 181208,
-   "components": 3,
+   "tris": 133236,
+   "components": 2,
    "specks_removed": 0,
    "no_manifold": 0,
-   "vol_cm3": 3.41
-  },
-  "impresion": {
-   "simplificacion": "QEM media arista, tolerancia 0,01 mm, sin vueltas de triángulos",
-   "tris": 913742
+   "vol_cm3": 2.59
   }
- },
- "dientes_de_sierra": {
-  "area_mayor_35_grados_pct": 0.33,
-  "M11_pct": 0.27,
-  "M10_pct": 2.47
- },
- "acentos": "tres insertos centrales en rojo (frente, nariz, mentón) y lente roja del sensor"
+ }
 }
