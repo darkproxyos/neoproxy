@@ -1,8 +1,9 @@
 """ESTUDIO · render de estudio y animación con Blender (bpy). Fotos fijas por vista y giro de 360° en video.
 uso: python estudio.py salida_prefijo muestras resolucion vistas pieza:material [pieza:material ...]
-- pieza: .npz (V,T) o .stl/.obj/.glb/.gltf/.fbx; material de la paleta, o 'propio' para usar el del archivo (GLB con textura)
+- pieza: .npz (V,T) o .stl/.obj/.glb/.gltf/.fbx; material de la paleta, o 'propio' para usar el del archivo (GLB con textura),
+  o 'vc' para pintar con los colores por vértice del npz (C, RGB lineal 0-1), p. ej. una textura transferida
 - vistas: front, 34, side, top, atras, 34i, 34a, heroe, lado2, bajo … y 'giro' (video 360°)
-- variables: DIST, TGT=x,y,z, BG, FLOOR (z del piso), EMIS (brillo de lo emisivo), FRAMES (giro, 120), ELEV (giro, 10°),
+- variables: DIST, TGT=x,y,z, BG, FLOOR (z del piso), EMIS (brillo de lo emisivo; EMIS_<material> para uno solo), FRAMES (giro, 120), ELEV (giro, 10°),
   PULSO=1 (lo emisivo late durante el giro), FPS (30)
 Ejes: x derecha, y adelante (la cara mira a +y), z arriba; mm."""
 import sys, os, math, subprocess, numpy as np, bpy
@@ -26,7 +27,7 @@ COL = {'negro': ((0.022, 0.022, 0.025), 0.42), 'gris': ((0.31, 0.315, 0.32), 0.6
        'cableazul': ((0.02, 0.05, 0.14), 0.3), 'carne': ((0.62, 0.30, 0.27), 0.5), 'sangre': ((0.16, 0.012, 0.018), 0.42),
        'sangre2': ((0.36, 0.03, 0.04), 0.38), 'huesonegro': ((0.035, 0.028, 0.03), 0.35), 'violeta2': ((0.22, 0.05, 0.42), 0.32),
        'rojoojo': ((0, 0, 0), 0.2), 'granate': ((0.12, 0.015, 0.025), 0.4), 'vidrio': ((0.9, 0.95, 1.0), 0.02),
-       'esclera': ((0.82, 0.80, 0.74), 0.4), 'azulint': ((0, 0, 0), 0.3), 'rojoint': ((0, 0, 0), 0.3)}
+       'esclera': ((0.82, 0.80, 0.74), 0.4), 'azulint': ((0, 0, 0), 0.3), 'rojoint': ((0, 0, 0), 0.3), 'vc': ((0.5, 0.5, 0.5), 0.42)}
 MET = {'plata': 1.0, 'acero': 0.65}
 EMI = {'led': (0.35, 0.9, 1.0), 'verde': (0.25, 1.0, 0.2), 'violeta': (0.62, 0.12, 1.0), 'rojoled': (1.0, 0.12, 0.08),
        'neon': (0.0, 1.0, 0.62), 'azulled': (0.25, 0.58, 1.0), 'iris': (0.55, 1.0, 0.05), 'rojoojo': (0.85, 0.02, 0.02), 'azulint': (0.2, 0.55, 1.0), 'rojoint': (1.0, 0.04, 0.02)}
@@ -36,8 +37,11 @@ def material(kind):
     b = m.node_tree.nodes['Principled BSDF']; rgb, r = COL[kind]
     b.inputs['Base Color'].default_value = (*rgb, 1); b.inputs['Roughness'].default_value = r
     if kind in EMI:
-        b.inputs['Emission Color'].default_value = (*EMI[kind], 1); b.inputs['Emission Strength'].default_value = float(env('EMIS', 3))
+        b.inputs['Emission Color'].default_value = (*EMI[kind], 1); b.inputs['Emission Strength'].default_value = float(env('EMIS_' + kind, env('EMIS', 3)))   # EMIS_<material> por pieza
     if kind in MET: b.inputs['Metallic'].default_value = MET[kind]
+    if kind == 'vc':                                                           # colores por vértice del npz
+        at = m.node_tree.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'col'
+        m.node_tree.links.new(at.outputs['Color'], b.inputs['Base Color'])
     if kind == 'vidrio': b.inputs['Transmission Weight'].default_value = 1.0; b.inputs['IOR'].default_value = 1.45
     if kind in ('azul', 'humo', 'lentev', 'lentea', 'cableazul'):
         b.inputs['Coat Weight'].default_value = 1.0
@@ -63,6 +67,9 @@ def load(path, kind):
         me.loops.add(F.size); me.loops.foreach_set('vertex_index', F.ravel().astype(np.int32))
         me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, F.size, k, dtype=np.int32))
         me.update(calc_edges=True)
+        if 'C' in d and len(d['C']) == len(V):
+            C = np.asarray(d['C'], np.float32)[:, :3]; at = me.color_attributes.new('col', 'FLOAT_COLOR', 'POINT')
+            at.data.foreach_set('color', np.c_[C, np.ones(len(C), np.float32)].ravel())
         if env('SMOOTH'): me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(float(env('SMOOTH'))))
         else: me.shade_flat()
         ob = bpy.data.objects.new(os.path.basename(path), me); bpy.context.collection.objects.link(ob); obs = [ob]
@@ -73,8 +80,10 @@ def load(path, kind):
         elif ext == '.fbx': bpy.ops.import_scene.fbx(filepath=path)
         elif ext == '.stl': bpy.ops.wm.stl_import(filepath=path)
         obs = [o for o in bpy.context.scene.objects if o not in before and o.type == 'MESH']
-        if env('ESCALA'):
-            for o in obs: o.scale = [s * float(env('ESCALA')) for s in o.scale]
+        for o in obs:
+            if env('ESCALA'): o.scale = [s * float(env('ESCALA')) for s in o.scale]
+            if env('ROTZ'):                                                    # girar para que la cara mire a +y
+                o.rotation_mode = 'XYZ'; o.rotation_euler[2] += math.radians(float(env('ROTZ')))
     if kind != 'propio':
         m = material(kind)
         for ob in obs: ob.data.materials.clear(); ob.data.materials.append(m)

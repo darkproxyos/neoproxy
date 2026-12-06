@@ -27,11 +27,25 @@ Si el entorno de la sesión ya trae /opt/taller3d (script de configuración del 
 2. `$PY tools/3d/prep.py modelo.glb busto.npz 0.6` (si el GLB viene en metros, la escala se ajusta sola a ~300 mm).
 3. Config de `vestir.py`: `escala`, `offset` y `rot` para que los ojos de la escultura caigan sobre los del usuario
    (x = ±32, z ≈ 0); mirar `calce.png` (rojo = escultura, azul = cavidad) y `cavidad_fuera_de_escultura_pct` ≈ 0.
-   Opcionales: `boca` (ranuras), `vision` (x, z, r), `corte_y` (por defecto -20: detrás de la parte más ancha de la
+   Opcionales: `boca` (ranuras), `vision` (x, z, r; ovalada con rx, rz; `null` sin visión), `corte_y` (por defecto -20: detrás de la parte más ancha de la
    cabeza, para que el frente entre por delante y la nuca por detrás), `cama` (mm).
 4. Revisar `informe.json`: cada pieza `estanca: true` y `entra_en_la_cama: true`. Cuernos que cruzan el corte quedan
    partidos: cortarlos con espiga o mover `corte_y`.
-5. `estudio.py` para fotos y video.
+5. `estudio.py` para fotos y video. Material `vc` pinta con los colores por vértice del npz (`C`, RGB lineal);
+   `EMIS_<material>` cambia el brillo de un solo material emisivo (p. ej. `EMIS_violeta=2`).
+
+## Fusionar dos IA (TRELLIS + Hunyuan3D, receta de NPX-D3)
+TRELLIS trae el diseño (placas, cuernos, colmillos, textura) pero en láminas abiertas y de baja resolución; Hunyuan3D trae
+volumen estanco y piel, pero con escalones de vóxel y partes lisas. Juntos:
+1. Ejes glTF → taller con `M = [[-1,0,0],[0,0,1],[0,1,0]]`; cortar base/poste en el cuello (perfil de ancho por z).
+2. Alinear TRELLIS sobre Hunyuan: centros + escala por alto, luego `trimesh.registration.icp(..., scale=True)`.
+3. Hunyuan: cortar con tapa (`Manifold.trim_by_plane`) y Taubin (numpy, 24 pasadas). TRELLIS: Solidify 1,6 mm con
+   `use_even_offset=False` y `thickness_clamp=1` → unir ambos objetos en Blender y Remesh por vóxel (0,6 mm) = unión
+   volumétrica limpia; quedarse con la isla mayor; Decimate a ~1,2 M.
+4. Ojos y Δ: rayos ortogonales desde el frente, color de la textura en cada impacto → mapa con coordenadas 3D exactas.
+5. Detalle procedural donde las IA dejaron liso (cables con abrazaderas que siguen el cráneo, fibra por desplazamiento
+   normal enmascarada por el color de la textura), calce (escala/offset por booleanas), `vestir.py`, luego ojos LED,
+   ventanas, insertos y halo; transferir la textura a las piezas finales para el render y como guía de pintura.
 
 ## Convenciones
 - Ejes: x derecha, y adelante (la cara mira a +y), z arriba; mm. Cabeza de referencia `nucleo/cabeza.head`.
@@ -47,3 +61,9 @@ Si el entorno de la sesión ya trae /opt/taller3d (script de configuración del 
   o apagarlos cerca de los apoyos.
 - Agujeros de LED cerca de bolsillos NFC: dejar ≥1,5 mm entre ambos o el mallado deja picos.
 - Probar en grilla gruesa (1–1,4 mm) para iterar la forma; la final a 0,3–0,5 mm.
+- Solidify con `use_even_offset=True` sobre mallas de IA (caras degeneradas) dispara vértices a metros de distancia y el
+  remesh los convierte en púas: usar `use_even_offset=False`, `thickness_clamp=1` y comprobar la caja contra la entrada.
+- `pymeshlab` y `bpy` no se pueden importar en el mismo proceso (choque de embree): suavizados en numpy (Taubin).
+- Las texturas de TRELLIS vienen muy oscuras (rojo ≈ 0,06): umbrales de color relativos (tono), no absolutos, y subir
+  el valor conservando el tono para el render.
+- Los cortes de manifold dejan láminas de volumen 0 como islas: filtrar por volumen (> 50 mm³) antes de exportar.

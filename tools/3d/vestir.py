@@ -107,9 +107,12 @@ def main(path):
     # 3. cuello: plano inclinado (más bajo adelante, en el mentón; más alto atrás, en la nuca)
     shell = shell.trim_by_plane(n.tolist(), off)
     # 4. ojos de visión
-    vi = cfg['vision']
-    for sx in (1, -1):
-        shell = shell - cyl_between((sx * vi['x'], 40, vi['z']), (sx * vi['x'], 260, vi['z']), vi['r'])
+    vi = cfg.get('vision')                                                      # None: sin ojos de visión
+    if vi:
+        rx, rz = vi.get('rx', vi.get('r')), vi.get('rz', vi.get('r'))              # rx ≠ rz: ventana ovalada
+        for sx in (1, -1):
+            c = m3d.Manifold.cylinder(220, 1.0, 1.0, 64).scale([rx, rz, 1]).rotate([-90, 0, 0])
+            shell = shell - c.rotate([0, 0, sx * vi.get('giro', 0.0)]).translate([sx * vi['x'], vi.get('y0', 40.0), vi['z']])
     # 5. ranuras de la boca (entre colmillos): ranuras verticales de 3 mm dentro del polígono dado (x, z)
     if cfg.get('boca'):
         b = cfg['boca']; x0, x1, z0, z1 = b['x'][0], b['x'][1], b['z'][0], b['z'][1]
@@ -143,6 +146,10 @@ def main(path):
     # 7. partir
     front = shell.trim_by_plane([0, 1.0, 0], yp); back = shell.trim_by_plane([0, -1.0, 0], -yp)
     cama = np.array(cfg['cama'], float); rep['piezas'] = {}
+    def sin_motas(M, min_mm3=50.0):                                              # los cortes dejan láminas de volumen ~0
+        ps = [p for p in M.decompose() if p.volume() > min_mm3]
+        return m3d.Manifold.batch_boolean(ps, m3d.OpType.Add) if len(ps) > 1 else ps[0]
+    front, back = sin_motas(front), sin_motas(back)
     for nm, M in (('frente', front), ('nuca', back)):
         Vp, Tp = from_m(M)
         tm = trimesh.Trimesh(Vp, Tp, process=False)
