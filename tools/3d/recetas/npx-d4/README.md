@@ -1,0 +1,32 @@
+# Receta NPX-D4 · D — de dos IA de imagen a 3D a una máscara de cara imprimible
+
+Reproduce la máscara de D: fusión de **TRELLIS** (diseño, textura) y **Hunyuan3D** (volumen), re-esculpida y llevada a
+producción en 30 ciclos. Requiere el entorno del taller (`tools/3d/setup.sh`: Blender 5 como módulo, manifold3d, trimesh…).
+
+Carpeta de trabajo `SP` (fuera del repo): `trellis_in/d_trellis.glb`, `hunyuan_in/d_hunyuan.glb`, `fusion/`, `faz/`
+(opcional `npx5/anat/ref/referencia_d.jpg` para la lámina de comparación).
+
+## Orden
+| paso | script | qué hace |
+|---|---|---|
+| fusión | `f1_cargar.py SP`, `f2_alinear.py SP` | ejes glTF → taller, corte de base/poste, ICP con escala de TRELLIS sobre Hunyuan |
+| | `f3_ojos.py SP` | rayos con textura: ojos y Δ con coordenadas exactas |
+| | `f4_fundir.py SP 0.6 1200000` | Hunyuan cortado y suavizado + TRELLIS con Solidify → remesh por vóxel = unión |
+| cara | `g1_sim.py SP` | simetría (cada mitad espejada); se usa `sim_izq` |
+| | `g0_macizo.py SP` | rellena el cuenco abierto detrás de la cara |
+| | `g2_calce.py SP`, `g2b_cortes.py SP s rot avance` | calce de máscara: ojos de D sobre los del usuario; cortes de control |
+| | `g_tex.py SP` | muestras de textura TRELLIS con pasa-altos (pinceladas → relieve) |
+| ciclos | `corre.sh SP 1 N "nota"` | forma → escultura → cortes → atributos → análisis (`bitacora.json`) |
+| | `g8_impresion.py`, `g9_soporte.py`, `g10_qa.py` | orientación y estimación de impresión, probeta, soporte y halo, control de calidad |
+| | `g5_render.py SP prefijo muestras ancho vistas` | render de exhibición (vistas: heroe, frente, perfil, detalle, tres4, interior, giro) |
+| | `g6_empaque.py SP` | ficha `npx-d4.json`, láminas, zip |
+
+`cav.py` es la cavidad compartida (cabeza + 5 mm con alivio). `CICLOS.py` lista los 30 ciclos y `GUIA.md` es la guía de
+impresión, electrónica, armado y pintura.
+
+## Lecciones (ver también el skill taller-3d)
+- Cortadores que se tocan cara con cara (agujero + túnel, ventana + bolsillo) dejan astillas y autointersecciones:
+  solaparlos 0,3 mm. Restar una superficie casi coincidente (cavidad re-mallada) también: hacerlo solo donde hace falta.
+- `Manifold.simplify(0.005)` limpia astillas de booleanas sin perder estanqueidad.
+- El espesor medido por rayos junto a bordes redondeados es chico por definición: mirar los grupos, no solo el porcentaje.
+- Los LED se colocan con rayo frontal; un rayo radial cae en superficies rasantes cerca de las ventanas.
