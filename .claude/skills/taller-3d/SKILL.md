@@ -47,6 +47,13 @@ volumen estanco y piel, pero con escalones de vóxel y partes lisas. Juntos:
    normal enmascarada por el color de la textura), calce (escala/offset por booleanas), `vestir.py`, luego ojos LED,
    ventanas, insertos y halo; transferir la textura a las piezas finales para el render y como guía de pintura.
 
+## De busto a máscara de cara (receta NPX-D4, `tools/3d/recetas/npx-d4/`)
+Simetrizar (espejar la mejor mitad), rellenar el cuenco abierto detrás de la cara, calce con los ojos de la escultura
+sobre los del usuario (escala + inclinación + avance, medido por booleanas), base de 3,6 mm que abraza la cara solo cerca
+de la escultura (borde orgánico), borde trasero curvo, cuernos rescatados del corte, remesh 0,3 mm, relieve desde la
+textura (pasa-altos) y ciclos con `g7_analisis.py` (espesor por rayos, voladizos, holgura, campo de visión) y
+`g10_qa.py` (autointersecciones con BVH de Blender).
+
 ## Convenciones
 - Ejes: x derecha, y adelante (la cara mira a +y), z arriba; mm. Cabeza de referencia `nucleo/cabeza.head`.
 - Camas: Ender 3 V3 Plus 300×300×330 (FDM, cascos); Photon Mono 2 143×89×165 (resina, piezas chicas y lentes).
@@ -67,3 +74,7 @@ volumen estanco y piel, pero con escalones de vóxel y partes lisas. Juntos:
 - Las texturas de TRELLIS vienen muy oscuras (rojo ≈ 0,06): umbrales de color relativos (tono), no absolutos, y subir
   el valor conservando el tono para el render.
 - Los cortes de manifold dejan láminas de volumen 0 como islas: filtrar por volumen (> 50 mm³) antes de exportar.
+- Cortadores que se tocan cara con cara (agujero + túnel, ventana + bolsillo, franjas desplazadas) dejan
+  autointersecciones: solaparlos 0,3 mm; terminar con `Manifold.simplify(0.005)` (902 → 12 en NPX-D4).
+- Al editar un script de render con reemplazos de texto, no partir líneas con `;`: un material quedó dentro de un `if`.
+- Los análisis por rayos sobre 1,4 M de triángulos se quedan sin memoria: decimar a ~350k y tirar rayos en tandas.
