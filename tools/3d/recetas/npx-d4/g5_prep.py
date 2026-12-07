@@ -29,7 +29,14 @@ sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(_
 dcav = _cav(V[:, 0], V[:, 1], V[:, 2]); inner = dcav < 0.6
 # clases suaves
 k_azul = suave((near * azul + cable).clip(0, 1).astype(float), 2); k_negro = suave((near * negro).astype(float), 2)
-k_gris = suave((near * gris).astype(float), 2); k_in = suave(inner.astype(float), 1)
+import os as _os
+if _os.path.exists(f'{SP}/faz/dientes.npz'):                                          # dientes nuevos: marfil; encías: rojo oscuro
+    dn = np.load(f'{SP}/faz/dientes.npz'); en = np.load(f'{SP}/faz/encias.npz')
+    dd_, _ = cKDTree(trimesh.Trimesh(dn['V'], dn['T'], process=False).sample(400000)).query(V, workers=-1)
+    de_, _ = cKDTree(trimesh.Trimesh(en['V'], en['T'], process=False).sample(200000)).query(V, workers=-1)
+    gris = gris | (dd_ < 0.45); k_encia = suave((de_ < 0.45).astype(float) * (dd_ >= 0.45), 1)
+else: k_encia = np.zeros(len(V))
+k_gris = suave((near * gris).astype(float) if not _os.path.exists(f'{SP}/faz/dientes.npz') else gris.astype(float), 2); k_in = suave(inner.astype(float), 1)
 k_piel = np.clip(1 - k_azul - k_negro - k_gris, 0, 1)
 # color de piel: tono de la textura, valor subido (carmesí profundo como la referencia)
 tv = np.clip(0.16 + 1.5 * v, 0, 0.50); piel = np.where(rojo[:, None], Cs / v[:, None] * tv[:, None], np.array([0.42, 0.05, 0.07]))
@@ -42,9 +49,14 @@ cav = suave(np.clip(k * 1.6, 0, 1), 3); edg = suave(np.clip(-k * 1.6, 0, 1), 3)
 C = (piel * k_piel[:, None] + np.array([0.022, 0.022, 0.026]) * k_negro[:, None] + np.array([0.50, 0.46, 0.40]) * k_gris[:, None]
      + np.array([0.11, 0.025, 0.30]) * k_azul[:, None])
 C = C * (1 - 0.7 * cav[:, None]) + edg[:, None] * 0.12 * np.array([1.0, 0.55, 0.5]) * k_piel[:, None]
+if _os.path.exists(f'{SP}/faz/encias.npz'):
+    dg_, _ = cKDTree(trimesh.Trimesh(en['V'], en['T'], process=False).sample(200000)).query(V, workers=-1)
+    tt = np.clip((dg_ - 1.0) / 14.0, 0, 1)[:, None]; marfil = np.array([0.30, 0.20, 0.11]) * (1 - tt) + np.array([0.80, 0.76, 0.66]) * tt
+    C = C * (1 - k_gris[:, None]) + marfil * k_gris[:, None]
+C = C * (1 - k_encia[:, None]) + np.array([0.10, 0.006, 0.012]) * k_encia[:, None]
 C = C * (1 - k_in[:, None]) + np.array([0.012, 0.012, 0.014]) * k_in[:, None]
 rough = 0.42 * k_piel + 0.22 * k_negro + 0.30 * k_gris + 0.28 * k_azul; rough = rough + 0.25 * cav; rough = np.where(inner, 0.8, rough)
-metal = 0.35 * k_negro; coat = 0.8 * k_negro + 0.5 * k_azul; sss = 0.12 * k_piel * (1 - k_in)
+metal = 0.35 * k_negro; coat = 0.8 * k_negro + 0.5 * k_azul; sss = (0.12 * k_piel + 0.10 * k_gris) * (1 - k_in); rough = rough * (1 - 0.35 * k_gris)
 np.savez(f'{SP}/faz/final/mascara_attr.npz', V=V, T=F, C=np.clip(C, 0, 1).astype(np.float32), R=rough.astype(np.float32), MT=metal.astype(np.float32),
          CT=coat.astype(np.float32), SS=sss.astype(np.float32))
 print('clases %: piel', round(float(k_piel.mean() * 100)), 'placa', round(float(k_negro.mean() * 100)), 'colmillo', round(float(k_gris.mean() * 100)),

@@ -27,7 +27,12 @@ def attr_material():
     m = bpy.data.materials.new('mascara'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
     def at(nm, out='Fac'):
         n = nt.nodes.new('ShaderNodeAttribute'); n.attribute_name = nm; return n.outputs[out]
-    nt.links.new(at('col', 'Color'), b.inputs['Base Color']); nt.links.new(at('R'), b.inputs['Roughness'])
+    geo = nt.nodes.new('ShaderNodeNewGeometry'); ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = 0.42; ramp.color_ramp.elements[0].color = (0.25, 0.25, 0.25, 1)
+    ramp.color_ramp.elements[1].position = 0.56; ramp.color_ramp.elements[1].color = (1.08, 1.08, 1.08, 1)
+    mul = nt.nodes.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs['Factor'].default_value = float(env('CAVIDAD', 0.75))
+    nt.links.new(geo.outputs['Pointiness'], ramp.inputs['Fac']); nt.links.new(at('col', 'Color'), mul.inputs['A']); nt.links.new(ramp.outputs['Color'], mul.inputs['B'])
+    nt.links.new(mul.outputs['Result'], b.inputs['Base Color']); nt.links.new(at('R'), b.inputs['Roughness'])
     nt.links.new(at('MT'), b.inputs['Metallic']); nt.links.new(at('CT'), b.inputs['Coat Weight']); nt.links.new(at('SS'), b.inputs['Subsurface Weight'])
     b.inputs['Subsurface Radius'].default_value = (1.0, 0.25, 0.15); b.inputs['Subsurface Scale'].default_value = 1.2
     b.inputs['Coat Roughness'].default_value = 0.08
@@ -88,7 +93,7 @@ S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = SAMP; S.
 S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.view_settings.exposure = float(env('EXPO', 0.3))
 S.render.resolution_x = RES; S.render.resolution_y = int(RES * float(env('ASPECTO', 1.25)))
 VIS = {'heroe': (-32, 7, (6, 70, 5), 85, 980, 7.1), 'frente': (0, 4, (0, 70, 0), 85, 1000, 8), 'perfil': (-78, 5, (0, 60, 0), 85, 1000, 8),
-       'tres4': (34, 9, (0, 70, 5), 85, 980, 7.1), 'detalle': (-22, 6, (22, 108, 12), 135, 520, 4.0), 'plano': (-26, 10, (0, 40, -60), 50, 1500, 11), 'interior': (160, 12, (0, 90, -15), 50, 520, 9)}
+       'tres4': (34, 9, (0, 70, 5), 85, 980, 7.1), 'detalle': (-22, 6, (22, 108, 12), 135, 520, 4.0), 'plano': (-26, 10, (0, 40, -60), 50, 1500, 11), 'interior': (160, 12, (0, 90, -15), 50, 520, 9), 'boca': (-24, 4, (0, 125, -62), 135, 440, 5.6)}
 FOCO = Vector((-34, 112, 0))
 def place(az, el, tgt, lens, dist, fs):
     a, e = math.radians(az), math.radians(el); t = Vector(tgt); cam.lens = lens

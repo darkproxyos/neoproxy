@@ -10,7 +10,8 @@ tf = json.load(open(f'{SP}/faz/tf.json')); s, a = tf['s'], np.radians(tf['pitch'
 def W(p):
     x, y, z = p; y2 = y * np.cos(a) - z * np.sin(a); z2 = y * np.sin(a) + z * np.cos(a)
     return np.array([(x - tf['x0']) * s, y2 * s + tf['oy'], z2 * s + tf['oz']])
-d = np.load(f'{SP}/faz/mask3.npz'); V, F = d['V'], d['T']; M = VS.to_m(V, F)
+import os as _os
+d = np.load(f'{SP}/faz/mask3d.npz' if _os.path.exists(f'{SP}/faz/mask3d.npz') else f'{SP}/faz/mask3.npz'); V, F = d['V'], d['T']; M = VS.to_m(V, F)
 mesh = trimesh.Trimesh(V, F, process=False); kd = cKDTree(mesh.triangles_center); FN = mesh.face_normals
 def hit(x, z):
     loc, ir, it = mesh.ray.intersects_location([[x, 400.0, z]], [[0, -1.0, 0]], multiple_hits=False)

@@ -31,3 +31,10 @@ CICLOS = [
  (29, 'producción', 'Video de giro 360° con LEDs latiendo', '27'),
  (30, 'producción', 'Paquete de producción: STL, JSON, guía, bitácora, lámina contra la referencia', '27'),
 ]
+CICLOS += [
+ (31, 'esculpido', 'Pase demonio: colmillos de sección de lente (caninos 30 mm, colmillos de orco), encías, gruñido, nasolabial, fosas, ceño en V, cuencas, mandíbula; sin aros de párpado', '31'),
+ (32, 'esculpido', 'Colmillos cónicos más gruesos (raíz 9,2 mm, punta 1 mm), orco pegado al labio, 5 pliegues de gruñido, ceño alto, reborde de párpado, mandíbula ósea, mentón partido', '32'),
+ (33, 'esculpido', 'Cresta nasal y alas, enfoque en dos escalas (formas medias), dientes con degradado raíz→punta, cavidades por curvatura', '33'),
+ (34, 'esculpido', 'Alas de la nariz en gota inclinada, fosas alargadas', '34'),
+ (35, 'producción', 'Colmillos y encías como barridos cerrados (sin caras compartidas) + control de calidad', '35'),
+]
