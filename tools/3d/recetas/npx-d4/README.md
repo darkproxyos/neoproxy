@@ -17,6 +17,7 @@ Carpeta de trabajo `SP` (fuera del repo): `trellis_in/d_trellis.glb`, `hunyuan_i
 | | `g2_calce.py SP`, `g2b_cortes.py SP s rot avance` | calce de máscara: ojos de D sobre los del usuario; cortes de control |
 | | `g_tex.py SP` | muestras de textura TRELLIS con pasa-altos (pinceladas → relieve) |
 | ciclos | `corre.sh SP 1 N "nota"` | forma → escultura → cortes → atributos → análisis (`bitacora.json`) |
+| demonio | `g4d_demonio.py SP` (o `corre.sh SP 25 …`) | pliegues de gruñido, nasolabial, fosas y alas, ceño en V, cuencas, mandíbula ósea, enfoque en dos escalas; colmillos y encías como barridos cerrados de sección de lente; remesh único volumétrico |
 | | `g8_impresion.py`, `g9_soporte.py`, `g10_qa.py` | orientación y estimación de impresión, probeta, soporte y halo, control de calidad |
 | | `g5_render.py SP prefijo muestras ancho vistas` | render de exhibición (vistas: heroe, frente, perfil, detalle, tres4, interior, giro) |
 | | `g6_empaque.py SP` | ficha `npx-d4.json`, láminas, zip |
@@ -25,6 +26,10 @@ Carpeta de trabajo `SP` (fuera del repo): `trellis_in/d_trellis.glb`, `hunyuan_i
 impresión, electrónica, armado y pintura.
 
 ## Lecciones (ver también el skill taller-3d)
+- Piezas nuevas que envuelven a las viejas casi tocándolas (dientes nuevos sobre los de la IA): la booleana deja cientos
+  de astillas (346). Unir en Blender y hacer un único remesh por vóxel (0,24 mm) las deja limpias (2) y conserva filos.
+- Dientes: sección de lente (vesica) barrida a lo largo de una Bézier, cerrada con tapas = aristas cortantes reales; el
+  perfil (1 − t^1,6)(1 − t)^0,35 da cuerpo cónico y punta, no aguja. Revisar siempre en arcilla con luz rasante.
 - Cortadores que se tocan cara con cara (agujero + túnel, ventana + bolsillo) dejan astillas y autointersecciones:
   solaparlos 0,3 mm. Restar una superficie casi coincidente (cavidad re-mallada) también: hacerlo solo donde hace falta.
 - `Manifold.simplify(0.005)` limpia astillas de booleanas sin perder estanqueidad.

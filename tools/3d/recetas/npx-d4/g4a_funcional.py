@@ -17,7 +17,7 @@ for sx in (1, -1):
     out = m3d.Manifold.extrude(almendra(11.5, 8.6), 1.0).rotate([-90, 0, 0])            # placa en xz, espesor hacia +y
     inn = m3d.Manifold.extrude(almendra(18.0, 13.5), 1.0).rotate([-90, 0, 0])
     lid = m3d.Manifold.extrude(almendra(11.5, 8.6).offset(3.4, m3d.JoinType.Round), 6.5).rotate([-90, 0, 0]).translate([e[0], e[1] - 4.0, e[2] + 1.0])
-    M = M + (lid - Mc)                                                                   # párpado: collar que asoma donde la piel se hunde
+    # (sin collar: el párpado y la cuenca se esculpen en el pase demonio)
     o1 = out.translate([e[0], e[1] + 14, e[2] + 1.0]); i1 = inn.translate([sx * 32.0, 80.0, 1.5])
     tilt = out.translate([e[0], e[1] + 4, e[2] + 0.5])
     port = m3d.Manifold.hull(o1 + tilt) + m3d.Manifold.hull(tilt + i1)
