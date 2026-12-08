@@ -136,7 +136,7 @@ rep['colmillos'] = dict(caninos_sup_mm=29, raiz_canino_mm=[9.2, 7.2], caninos_ex
 DT = m3d.Manifold.batch_boolean(D_, m3d.OpType.Add); EN = m3d.Manifold.batch_boolean(ENC, m3d.OpType.Add) - DT
 Mc = VS.to_m(*VS.mesh_field(lambda X, Y, Z: cav(X, Y, Z) - 1.5, (-60, 70, -120), (60, 150, -20), 0.7))
 Vt, Tt = VS.from_m((DT + EN) - Mc)
-V, F = remesh(np.vstack([Vd0, Vt]), np.vstack([Fd0, Tt + len(Vd0)]), 0.24, 1800000); log('remesh único (piel + dientes)', len(F))
+V, F = remesh(np.vstack([Vd0, Vt]), np.vstack([Fd0, Tt + len(Vd0)]), 0.20, 3600000); log('remesh único (piel + dientes)', len(F))
 M = max(VS.to_m(V, F).decompose(), key=lambda p: p.volume())
 V, F = VS.from_m(max(M.decompose(), key=lambda p: p.volume()))
 np.savez(f'{SP}/faz/mask3d.npz', V=V, T=F); Vd, Td = VS.from_m(DT); np.savez(f'{SP}/faz/dientes.npz', V=Vd, T=Td); Ve, Te = VS.from_m(EN); np.savez(f'{SP}/faz/encias.npz', V=Ve, T=Te)

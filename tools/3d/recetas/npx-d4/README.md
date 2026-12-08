@@ -18,6 +18,8 @@ Carpeta de trabajo `SP` (fuera del repo): `trellis_in/d_trellis.glb`, `hunyuan_i
 | | `g_tex.py SP` | muestras de textura TRELLIS con pasa-altos (pinceladas → relieve) |
 | ciclos | `corre.sh SP 1 N "nota"` | forma → escultura → cortes → atributos → análisis (`bitacora.json`) |
 | demonio | `g4d_demonio.py SP` (o `corre.sh SP 25 …`) | pliegues de gruñido, nasolabial, fosas y alas, ceño en V, cuencas, mandíbula ósea, enfoque en dos escalas; colmillos y encías como barridos cerrados de sección de lente; remesh único volumétrico |
+| micro | `g4e_micro.py SP` (o `corre.sh SP 26 …`) | cuero Voronoi en dos escalas, venas ramificadas sobre la superficie, anillos de cuerno, rejilla hex y rayones en la placa, estrías de colmillo, trenza de cable (0,1–1 mm) |
+| FX | `g5_fx.py SP prefijo muestras ancho vistas` | luz real de LEDs, humo volumétrico, brasas, arcos en el halo, macros (`macro_boca`, `macro_ojo`, `macro_placa`, `macro_cuerno`), `ARCILLA=1`, `SIN_HUMO=1`, posproducción |
 | | `g8_impresion.py`, `g9_soporte.py`, `g10_qa.py` | orientación y estimación de impresión, probeta, soporte y halo, control de calidad |
 | | `g5_render.py SP prefijo muestras ancho vistas` | render de exhibición (vistas: heroe, frente, perfil, detalle, tres4, interior, giro) |
 | | `g6_empaque.py SP` | ficha `npx-d4.json`, láminas, zip |
@@ -26,6 +28,10 @@ Carpeta de trabajo `SP` (fuera del repo): `trellis_in/d_trellis.glb`, `hunyuan_i
 impresión, electrónica, armado y pintura.
 
 ## Lecciones (ver también el skill taller-3d)
+- Microdetalle: aplicarlo después del remesh fino (0,2 mm) y sin volver a remallar; < 0,4 mm se ablanda en FDM 0,4 (mejor
+  boquilla 0,2 o resina). El espesor medido baja un poco en las grietas: mirar los grupos, no el porcentaje.
+- FX: las emisiones fuertes saturan a blanco con AgX (brasas, arcos): emisión baja y tamaño mayor para que el
+  desenfoque haga bokeh; humo con densidad ~5e-5 por mm, más denso aplana el contraste.
 - Piezas nuevas que envuelven a las viejas casi tocándolas (dientes nuevos sobre los de la IA): la booleana deja cientos
   de astillas (346). Unir en Blender y hacer un único remesh por vóxel (0,24 mm) las deja limpias (2) y conserva filos.
 - Dientes: sección de lente (vesica) barrida a lo largo de una Bézier, cerrada con tapas = aristas cortantes reales; el

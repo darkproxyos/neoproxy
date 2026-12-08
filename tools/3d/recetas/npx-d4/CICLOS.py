@@ -38,3 +38,7 @@ CICLOS += [
  (34, 'esculpido', 'Alas de la nariz en gota inclinada, fosas alargadas', '34'),
  (35, 'producción', 'Colmillos y encías como barridos cerrados (sin caras compartidas) + control de calidad', '35'),
 ]
+CICLOS += [
+ (36, 'esculpido', 'Microdetalle: remesh 0,2 mm, cuero Voronoi, venas ramificadas, anillos de cuerno, rejilla hex y rayones en la placa, estrías en colmillos, trenza en cables', '36'),
+ (37, 'esculpido', 'Microdetalle orgánico: cuero en dos escalas con ruido, hex más hondo, anillos más marcados, venas más gruesas', '37'),
+]
