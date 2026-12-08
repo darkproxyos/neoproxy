@@ -25,7 +25,7 @@ neutro = ((v - mn) < 0.35 * v) & ~rojo & ~azul
 gris = neutro & boca & (v >= 0.10); negro = neutro & ~gris
 cab = json.load(open(f'{SP}/faz/cables_mejilla.json')); AX = np.vstack([np.array(c['eje']) for c in cab]); RR = np.concatenate([[c['radio']] * len(c['eje']) for c in cab])
 dc_, ic_ = cKDTree(AX).query(V, workers=-1); cable = (dc_ - RR[ic_]) < 1.2
-sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); from cav import cav as _cav
+sys.path.insert(0, SP + '/faz'); from cav import cav as _cav
 dcav = _cav(V[:, 0], V[:, 1], V[:, 2]); inner = dcav < 0.6
 # clases suaves
 k_azul = suave((near * azul + cable).clip(0, 1).astype(float), 2); k_negro = suave((near * negro).astype(float), 2)
