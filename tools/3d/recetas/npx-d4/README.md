@@ -19,6 +19,10 @@ Carpeta de trabajo `SP` (fuera del repo): `trellis_in/d_trellis.glb`, `hunyuan_i
 | ciclos | `corre.sh SP 1 N "nota"` | forma → escultura → cortes → atributos → análisis (`bitacora.json`) |
 | demonio | `g4d_demonio.py SP` (o `corre.sh SP 25 …`) | pliegues de gruñido, nasolabial, fosas y alas, ceño en V, cuencas, mandíbula ósea, enfoque en dos escalas; colmillos y encías como barridos cerrados de sección de lente; remesh único volumétrico |
 | micro | `g4e_micro.py SP` (o `corre.sh SP 26 …`) | cuero Voronoi en dos escalas, venas ramificadas sobre la superficie, anillos de cuerno, rejilla hex y rayones en la placa, estrías de colmillo, trenza de cable (0,1–1 mm) |
+| ojos D7 | `g4f_ojos.py SP` (o `corre.sh SP 27 …`) | D7 cyborg: 8 ojos en racimo (2 de visión con domo transparente, 6 LED de 5 mm con iris calado), biseles de un solo perfil, carne que abraza el bisel (hinchazón, pliegues, manga con grietas de cuero), relleno de la cuenca vieja, ranuras para fibra óptica de brillo lateral; `ojos.json` |
+| reel | `g11_reel.py SP salida muestras ancho todo` → `g12_post.py entrada salida` → `g13_sonido.py plan.json sonido.wav` | reel vertical 9:16: 5 planos, encendido de LEDs, barrido de luz, humo vivo, brasas junto al lente, arcos; posproducción (bloom, destello anamórfico, aberración, glitch en cortes, títulos que se decodifican) y sonido sintetizado sincronizado con `plan.json`. HDRI y tipografías: paquetes npm `@pmndrs/assets` (CC0) y `@fontsource/{michroma,rajdhani,share-tech-mono}` (OFL) desempacados en `SP/reel/dl` |
+| | `diag_cruces.py malla.npz …` | autointersecciones por ojo/zona (BVH de Blender) |
+| | `g6_empaque_d7.py SP` | ficha `npx-d7.json`, lámina contra la referencia, evolución, rúbrica profesional, zip |
 | FX | `g5_fx.py SP prefijo muestras ancho vistas` | luz real de LEDs, humo volumétrico, brasas, arcos en el halo, macros (`macro_boca`, `macro_ojo`, `macro_placa`, `macro_cuerno`), `ARCILLA=1`, `SIN_HUMO=1`, posproducción |
 | | `g8_impresion.py`, `g9_soporte.py`, `g10_qa.py` | orientación y estimación de impresión, probeta, soporte y halo, control de calidad |
 | | `g5_render.py SP prefijo muestras ancho vistas` | render de exhibición (vistas: heroe, frente, perfil, detalle, tres4, interior, giro) |
@@ -41,3 +45,13 @@ impresión, electrónica, armado y pintura.
 - `Manifold.simplify(0.005)` limpia astillas de booleanas sin perder estanqueidad.
 - El espesor medido por rayos junto a bordes redondeados es chico por definición: mirar los grupos, no solo el porcentaje.
 - Los LED se colocan con rayo frontal; un rayo radial cae en superficies rasantes cerca de las ventanas.
+- Cortadores coincidentes en piezas nuevas (bisel con la misma abertura que la perforación, chaflán unido cara con cara,
+  tornillos a 0,02 mm de un borde) dejan vértices duplicados que se tocan: 4004 "cruces" en el QA. Un solo perfil de
+  revolución por bisel y que la perforación defina la abertura → 0.
+- Las mallas de campo (contorno dual) pueden traer cruces propios con astillas de 0,05 mm; una unión los hereda.
+  Comprobar con BVH y regenerar con otra grilla (desfase/resolución) hasta que salgan limpias.
+- Un relleno recortado por la cavidad necesita una caja de recorte que cubra todo el relleno: con la caja corta la cola
+  quedó dentro de la cara (holgura −9 mm). Mirar siempre `holgura_min_mm` después de tocar el interior.
+- La visión se mide como cono continuo desde la pupila; contar rayos sueltos por cualquier abertura infla el número.
+- La manga de carne con ruido de senos periódicos parece tela; ruido irregular + grietas de la misma escala que la piel
+  la funden con la escultura.

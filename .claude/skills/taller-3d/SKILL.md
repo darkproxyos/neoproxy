@@ -82,3 +82,9 @@ textura (pasa-altos) y ciclos con `g7_analisis.py` (espesor por rayos, voladizos
   bases de cuernos (3978 pares en NPX-D6). Después de desplazar, contar cruces con `BVHTree.overlap` y atenuar el
   relieve solo alrededor de las caras que chocan, en pasadas (4490 → 82 → 0, ~1 min sobre 3,6 M de triángulos):
   ver `recetas/npx-d4/g4e_micro.py`.
+- Implantes cyborg sobre escultura (D7): bisel como un solo perfil de revolución (sin caras coincidentes), la perforación
+  define la abertura, la carne reacciona (hinchazón + pliegues + manga con grietas de cuero) y cada malla de campo se
+  verifica con BVH y se regenera si trae cruces. Ver `recetas/npx-d4/g4f_ojos.py` y el README (lecciones D7).
+- Reel vertical en Cycles con CPU de 4 núcleos: ~60–110 s por cuadro a 720×1280; bajar a 648 px, 20 muestras + OIDN,
+  datos persistentes y escalar en posproducción. Recursos libres por npm cuando la red bloquea los sitios
+  (`@pmndrs/assets` HDRI CC0, `@fontsource/*` OFL; PIL lee .woff).

@@ -11,7 +11,8 @@ def W(p):
     x, y, z = p; y2 = y * np.cos(a) - z * np.sin(a); z2 = y * np.sin(a) + z * np.cos(a)
     return np.array([(x - tf['x0']) * s, y2 * s + tf['oy'], z2 * s + tf['oz']])
 import os as _os
-d = np.load(next(f'{SP}/faz/{n}.npz' for n in ('mask3e', 'mask3d', 'mask3') if _os.path.exists(f'{SP}/faz/{n}.npz'))); V, F = d['V'], d['T']; M = VS.to_m(V, F)
+_src = next(f'{SP}/faz/{n}.npz' for n in ('mask3f', 'mask3e', 'mask3d', 'mask3') if _os.path.exists(f'{SP}/faz/{n}.npz')); d = np.load(_src); V, F = d['V'], d['T']; M = VS.to_m(V, F)
+D7 = _src.endswith('mask3f.npz') and _os.path.exists(f'{SP}/faz/ojos.json')
 mesh = trimesh.Trimesh(V, F, process=False); kd = cKDTree(mesh.triangles_center); FN = mesh.face_normals
 def hit(x, z):
     loc, ir, it = mesh.ray.intersects_location([[x, 400.0, z]], [[0, -1.0, 0]], multiple_hits=False)
@@ -23,19 +24,37 @@ def frame(a_):
     u = np.cross(up, a_); u /= np.linalg.norm(u); return u, np.cross(a_, u), a_
 def place(Mx, p, ax, t0):
     u, v, w = frame(ax); return Mx.transform(np.hstack([np.c_[u, v, w], (p + w * t0)[:, None]]))
+def campo(fn, lo, hi, h):
+    """malla de campo (contorno dual) sin cruces propios: si los trae, se regenera con otra grilla (C45)"""
+    import bpy, mathutils
+    for (hh, off) in ((h, 0.0), (h * 0.95, 0.071), (h * 1.05, 0.137), (h * 0.9, 0.049), (h * 1.1, 0.19)):
+        V_, T_ = VS.mesh_field(fn, tuple(np.asarray(lo) + off), tuple(np.asarray(hi) + off), hh); T_ = np.asarray(T_)
+        b_ = mathutils.bvhtree.BVHTree.FromPolygons(np.asarray(V_).tolist(), T_.tolist(), all_triangles=True)
+        p_ = np.array(b_.overlap(b_), dtype=np.int64).reshape(-1, 2); p_ = p_[p_[:, 0] != p_[:, 1]]
+        if len(p_): p_ = p_[~(T_[p_[:, 0]][:, :, None] == T_[p_[:, 1]][:, None, :]).any((1, 2))]
+        if len(p_) == 0: return VS.to_m(V_, T_)
+        print('campo con cruces', len(p_), 'reintento', flush=True)
+    return VS.to_m(V_, T_)
 cyl = lambda r, L, seg=40: m3d.Manifold.cylinder(L, r, r, seg)
 rep = dict(transformacion=tf, ojos_led=[]); cuts = []; L1 = 2.5
 OJOS = [(55, 57, 6.5), (55, 25, 6.5), (68, 42, 6.0)]
-for (x, z, D) in OJOS:
-    for sx in (1, -1):
-        q = W(np.array([tf['x0'] + sx * x, 107.0, z])); p, n = hit(q[0], q[2])
-        if p is None: print('sin superficie', x, z); continue
-        ax = -n; ax[1] = min(ax[1], -0.4); ax /= np.linalg.norm(ax)
+if D7:                                                                              # D7: LED de 5 mm al fondo de cada ojo LED
+    _oj = [o for o in json.load(open(f'{SP}/faz/ojos.json'))['ojos'] if o['led']]
+    _lista = [(np.array(o['fondo']), -np.array(o['normal']), 5.0) for o in _oj]
+else:
+    _lista = []
+    for (x, z, D) in OJOS:
+        for sx in (1, -1):
+            q = W(np.array([tf['x0'] + sx * x, 107.0, z])); p, n = hit(q[0], q[2])
+            if p is None: print('sin superficie', x, z); continue
+            ax = -n; ax[1] = min(ax[1], -0.4); ax /= np.linalg.norm(ax); _lista.append((p, ax, D))
+for (p, ax, D) in _lista:
+    if True:
         hole = cyl(D / 2 + 0.12, L1 + 5.3)
         for k_ in range(3):
             rib = m3d.Manifold.cube([0.8, 0.5, L1 + 5]).translate([-0.4, D / 2 + 0.12 - 0.25, 0]).rotate([0, 0, 120 * k_])
             hole = hole - rib
-        import sys as _s2; _s2.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); from cav import cav as _cv
+        import sys as _s2; _s2.path.insert(0, SP + '/faz'); from cav import cav as _cv
         Lt = next((t_ for t_ in np.arange(L1, 45, 0.5) if _cv(*(p + ax * t_)) < 0), 30.0) + 1.5 - L1   # túnel hasta la cavidad
         cuts.append(place(hole, p, ax, -5) + place(cyl((D + 3) / 2 + 0.25, Lt), p, ax, L1))
         rep['ojos_led'].append(dict(centro=p.round(1).tolist(), eje=ax.round(3).tolist(), lente_mm=D))
@@ -45,10 +64,18 @@ def lente(D):
     return (fl + body + cap) - cyl(1.65, 4.2, 24).translate([0, 0, -0.01])
 lentes = {}
 for o in rep['ojos_led']: lentes[o['lente_mm']] = lentes.get(o['lente_mm'], 0) + 1
-for D_, k in lentes.items():
-    Vl, Tl = VS.from_m(lente(D_)); write_stl_t(f'{OUT}/lente_ojo_{D_:g}mm_x{k}.stl', Vl, Tl)
-Ls = [place(lente(o['lente_mm']).mirror([0, 0, 1]).translate([0, 0, 1.0 + L1]), np.array(o['centro']), np.array(o['eje']), 0.0) for o in rep['ojos_led']]
-Vl, Tl = VS.from_m(m3d.Manifold.batch_boolean(Ls, m3d.OpType.Add)); np.savez(f'{OUT}/lentes_puestas.npz', V=Vl, T=Tl)
+if D7:                                                                              # domos de ojo (piezas aparte) en lugar de lentes
+    _ojs = json.load(open(f'{SP}/faz/ojos.json'))['ojos']; _nv = sum(o['tipo'] == 'vision' for o in _ojs); _nl = len(_ojs) - _nv
+    for nm_, k_ in (('vision', _nv), ('led', _nl)):
+        _z = np.load(f'{SP}/faz/domo_{nm_}.npz'); write_stl_t(f'{OUT}/domo_ojo_{nm_}_x{k_}.stl', _z['V'], _z['T'])
+        if _os.path.exists(f'{SP}/faz/iris_{nm_}.npz'): _z = np.load(f'{SP}/faz/iris_{nm_}.npz'); write_stl_t(f'{OUT}/iris_{nm_}_x{k_}.stl', _z['V'], _z['T'])
+    _z = np.load(f'{SP}/faz/ojos_domos.npz'); np.savez(f'{OUT}/lentes_puestas.npz', V=_z['V'], T=_z['T'])
+    for _f in __import__('glob').glob(f'{OUT}/lente_ojo_*.stl'): _os.remove(_f)
+else:
+    for D_, k in lentes.items():
+        Vl, Tl = VS.from_m(lente(D_)); write_stl_t(f'{OUT}/lente_ojo_{D_:g}mm_x{k}.stl', Vl, Tl)
+    Ls = [place(lente(o['lente_mm']).mirror([0, 0, 1]).translate([0, 0, 1.0 + L1]), np.array(o['centro']), np.array(o['eje']), 0.0) for o in rep['ojos_led']]
+    Vl, Tl = VS.from_m(m3d.Manifold.batch_boolean(Ls, m3d.OpType.Add)); np.savez(f'{OUT}/lentes_puestas.npz', V=Vl, T=Tl)
 # Δ
 q = W(np.array([tf['x0'], 101.4, 81.2])); p, n = hit(0.0, q[2]); ax = -n
 B = 24.0 * s; Hh = B * 0.866
@@ -81,7 +108,7 @@ for sx in (1, -1):
     o = np.array([sx * 11.0, 96.0, -36.0]); dv = np.array([0, 0.55, -0.83]); dv /= np.linalg.norm(dv)
     cuts.append(place(cyl(3.2, 45, 32), o, dv, 0.0))
 rep['correa'] = dict(ranuras_por_lado=2, ranura_mm=[4.2, 22], centro_y=40, z_centros=[17, -21], cinta='2 elásticos de 20 mm: sobre y bajo la oreja'); rep['aire'] = dict(tomas=2, diametro_mm=6.4)
-import sys as _s; _s.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); from cav import cav as _cav
+import sys as _s; _s.path.insert(0, SP + '/faz'); from cav import cav as _cav
 def proj(p, it=12):                                                                  # proyecta sobre la superficie de la cavidad
     p = np.array(p, float)
     for _ in range(it):
@@ -100,10 +127,10 @@ rep['electronica'] = dict(centro_conexiones='bolsillo de la Δ (detrás del inse
 for sx in (1, -1):
     o = np.array([sx * 18.0, 93.0, -74.0]); cuts.append(place(cyl(2.4, 40, 28), o, np.array([sx * 0.12, 0.30, -0.95]), 0.0))
 rep['aire']['tomas_menton'] = 2
-cuts.append((m3d.Manifold.sphere(1.0, 64).scale([13.0, 5.5, 8.0]).translate([0, 110.0, -52.0])) - VS.to_m(*VS.mesh_field(lambda X, Y, Z: np.maximum(_cav(X, Y, Z) - 3.2, np.maximum(np.maximum(np.abs(X) - 36, np.abs(Y - 105) - 31), np.abs(Z + 55) - 41)), (-40, 70, -100), (40, 140, -10), 0.8)))
+cuts.append((m3d.Manifold.sphere(1.0, 64).scale([13.0, 5.5, 8.0]).translate([0, 110.0, -52.0])) - campo(lambda X, Y, Z: np.maximum(_cav(X, Y, Z) - 3.2, np.maximum(np.maximum(np.abs(X) - 36, np.abs(Y - 105) - 31), np.abs(Z + 55) - 41)), (-40, 70, -100), (40, 140, -10), 0.8))
 rep['boca'] = 'cavidad oscura detrás de los colmillos, pared ≥ 3,2 mm a la cara'
-_s.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from trazos import text_strokes
+_s.path.insert(0, SP + '/npx5'); _s.path.insert(0, SP + '/npx5/anat')
+from estilo import text_strokes
 for txt, zc_, hgt in (('NPX-D4', -64.0, 5.0), ('D', -72.5, 5.0)):
     for st in text_strokes(txt, hgt):
         sp = []
@@ -142,7 +169,7 @@ for (dx, dz) in ((-11.5, 7.5), (11.5, 7.5), (-13.5, -5.0), (13.5, -5.0), (-8.5, 
     rv.append(place(cyl(1.3, 1.3, 20) + m3d.Manifold.sphere(1.3, 20).scale([1, 1, 0.55]).translate([0, 0, 1.3]), pr, nr, -0.6))
 if rv: Mf = Mf + m3d.Manifold.batch_boolean(rv, m3d.OpType.Add); rep['remaches'] = len(rv)
 GLITCH = [(-24.0, -21.5, -1.8), (-31.0, -29.0, 1.4), (-40.0, -36.5, -2.4)]
-Mcav = VS.to_m(*VS.mesh_field(lambda X, Y, Z: _cav(X, Y, Z) - 0.5, (-100, 40, -60), (-10, 140, -10), 0.6))
+Mcav = campo(lambda X, Y, Z: _cav(X, Y, Z) - 0.5, (-100, 40, -60), (-10, 140, -10), 0.6)
 for (z0, z1, dx) in GLITCH:
     slab = m3d.Manifold.cube([67, 90, z1 - z0]).translate([-95, 65, z0]); slab2 = m3d.Manifold.cube([67, 90, z1 - z0 + 0.6]).translate([-95, 65, z0 - 0.3])
     piece = (Mf ^ slab2).translate([dx, 0, 0]) - Mcav                                 # solo la franja corrida pierde lo que invade la cara
@@ -155,4 +182,5 @@ tm = trimesh.Trimesh(Vf, Tf, process=False); ext_ = (Vf.max(0) - Vf.min(0)).roun
 rep['mascara'] = dict(tris=len(Tf), volumen_cm3=round(Mf.volume() / 1000, 1), estanca=bool(tm.is_watertight), islas_descartadas=len(ps) - 1, caja_mm=ext_,
                       entra_en_la_cama=bool(np.all(np.sort(ext_) <= np.sort([300, 300, 330]))), peso_estimado_g=round(Mf.volume() / 1000 * 1.24 * 0.6))
 rep['lentes'] = {f'{k:g} mm': c for k, c in lentes.items()}
+if D7: rep['lentes'] = {'LED rojo 5 mm': len(rep['ojos_led'])}; rep['ojos_d7'] = json.load(open(f'{SP}/faz/ojos.json'))
 json.dump(rep, open(f'{OUT}/piezas.json', 'w'), indent=1, ensure_ascii=False); print(json.dumps(rep['mascara']), rep['lentes'])
