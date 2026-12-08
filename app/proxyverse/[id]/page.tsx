@@ -5,6 +5,7 @@ import { agents, AGENT_IMAGES } from '@/components/proxyverse/agents'
 import { entries } from '@/components/knowledge/entries'
 import AgentChannel from '@/components/proxyverse/AgentChannel'
 import Agent3DViewer, { type Agent3DConfig } from '@/components/proxyverse/Agent3DViewer'
+import AgentFaceViewer, { type AgentFaceConfig } from '@/components/proxyverse/AgentFaceViewer'
 import PrototypeFragments from '@/components/proxyverse/PrototypeFragments'
 import { db } from '@/src/db'
 import { agentDiaryEntries } from '@/src/db/schema'
@@ -28,12 +29,18 @@ const AGENT_MODELS: Record<string, Agent3DConfig> = {
   },
 }
 
+// Rostro 3D en vivo — la máscara esculpida del agente (la misma de los STL de
+// producción, aligerada para la web) con sus gestos: sigue al cursor, respira,
+// frunce el ceño, ruge al tocarla. Tiene prioridad sobre el video y la imagen.
+const AGENT_FACES: Record<string, AgentFaceConfig> = {
+  d: { base: '/models/d/d8', poster: '/models/d/d8-poster.jpg', code: 'NPX-D8' },
+}
+
 // Retrato animado por agente — generado a partir del retrato canónico 2D
 // (public/canon/*-v1.{png,jpg}), no reemplaza el canon, lo anima. Si un
 // agente no tiene entrada acá, el perfil sigue usando la imagen estática.
 const AGENT_VIDEOS: Record<string, string> = {
   metatron: '/canon/metatron-v1.mp4',
-  d: '/canon/d-v1.mp4',
 }
 
 // Dónde se puede PROBAR en vivo, no solo leer, cada entrada de /knowledge
@@ -80,6 +87,7 @@ export default async function AgentProfilePage({ params }: { params: Promise<{ i
 
   const image = AGENT_IMAGES[agent.id]
   const model3d = AGENT_MODELS[agent.id]
+  const face3d = AGENT_FACES[agent.id]
   const video = AGENT_VIDEOS[agent.id]
   const others = agents.filter(a => a.id !== agent.id)
   const relatedEntries = entries.filter(e => e.relatedAgent === agent.id)
@@ -117,7 +125,9 @@ export default async function AgentProfilePage({ params }: { params: Promise<{ i
           NPX-PXV-00 // PERFIL DE PROCESO
         </div>
 
-        {model3d ? (
+        {face3d ? (
+          <AgentFaceViewer config={face3d} color={agent.color} />
+        ) : model3d ? (
           <Agent3DViewer config={model3d} color={agent.color} />
         ) : video ? (
           <div style={{ maxWidth: 420, margin: '0 auto 32px', border: `1px solid ${agent.color}33` }}>
