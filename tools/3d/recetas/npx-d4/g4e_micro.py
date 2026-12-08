@@ -97,9 +97,23 @@ u1 = np.cross(up, tg); u1 /= np.linalg.norm(u1, axis=1, keepdims=True); u2 = np.
 th = np.arctan2((rad * u2).sum(1), (rad * u1).sum(1)); sarc = IDX[ic_] * 1.6
 D += kc * 0.11 * np.cos(2 * np.pi * sarc / 1.5 + 3 * th) * np.cos(2 * np.pi * sarc / 1.5 - 3 * th)
 D = D * lejos_borde * (1 - inner)
+# reparación: el relieve no puede cruzar paredes (pliegues estrechos, base de cuernos) → BVH y atenuación local
+import bpy, mathutils
+def cruces(Vx):
+    b = mathutils.bvhtree.BVHTree.FromPolygons(Vx.tolist(), F.tolist(), all_triangles=True)
+    pr = np.array(b.overlap(b), dtype=np.int64).reshape(-1, 2); pr = pr[pr[:, 0] != pr[:, 1]]
+    if len(pr) == 0: return pr
+    comp = (F[pr[:, 0]][:, :, None] == F[pr[:, 1]][:, None, :]).any((1, 2)); return pr[~comp]
+base = cruces(V); fb = set(base.ravel().tolist()); rep = []
+for it in range(6):
+    V2 = V + N * D[:, None]; pr = cruces(V2); nuevos = np.array([f for f in np.unique(pr.ravel()) if f not in fb], dtype=np.int64)
+    rep.append(int(len(pr))); log('cruces', it, len(pr), 'base', len(base))
+    if len(nuevos) == 0: break
+    m_ = np.zeros(len(V)); m_[F[nuevos].ravel()] = 1.0; m_ = suave(m_, 4 + 2 * it)
+    D *= 1 - np.clip(m_ * 6, 0, 1)
 V2 = V + N * D[:, None]
 np.savez(f'{SP}/faz/mask3e.npz', V=V2, T=F)
 json.dump(dict(cuero=dict(celda_mm=[1.4, cel], grieta_mm=[0.16, 0.30]), venas=dict(ramas=len(venas), radio_mm=[0.5, 1.1]), cuernos=dict(anillo_mm=0.32, paso_mm=2.4),
-               placa=dict(hex_mm=3.0, grabado_mm=0.36, rayones=34), colmillos=dict(estria_mm=0.07), cables=dict(trenza_mm=0.11)),
+               placa=dict(hex_mm=3.0, grabado_mm=0.36, rayones=34), colmillos=dict(estria_mm=0.07), cables=dict(trenza_mm=0.11), reparacion_cruces=dict(base=int(len(base)), por_pasada=rep)),
           open(f'{SP}/faz/micro.json', 'w'), indent=1)
 log('micro listo: desplazamiento', round(float(D.min()), 2), round(float(D.max()), 2), 'vértices', len(V))

@@ -78,3 +78,7 @@ textura (pasa-altos) y ciclos con `g7_analisis.py` (espesor por rayos, voladizos
   autointersecciones: solaparlos 0,3 mm; terminar con `Manifold.simplify(0.005)` (902 → 12 en NPX-D4).
 - Al editar un script de render con reemplazos de texto, no partir líneas con `;`: un material quedó dentro de un `if`.
 - Los análisis por rayos sobre 1,4 M de triángulos se quedan sin memoria: decimar a ~350k y tirar rayos en tandas.
+- El microdetalle por desplazamiento normal (grietas, venas, anillos) hace chocar las paredes en pliegues estrechos y
+  bases de cuernos (3978 pares en NPX-D6). Después de desplazar, contar cruces con `BVHTree.overlap` y atenuar el
+  relieve solo alrededor de las caras que chocan, en pasadas (4490 → 82 → 0, ~1 min sobre 3,6 M de triángulos):
+  ver `recetas/npx-d4/g4e_micro.py`.
