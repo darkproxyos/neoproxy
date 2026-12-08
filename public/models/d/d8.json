@@ -1,0 +1,308 @@
+{
+ "version": 1,
+ "unidades": "mm (x derecha, y adelante, z arriba)",
+ "expresiones": [
+  "respira",
+  "ceno",
+  "grunido",
+  "mandibula",
+  "entrecierra"
+ ],
+ "ojos": [
+  {
+   "tipo": "vision",
+   "lado": 1,
+   "frente": [
+    34.4,
+    115.51,
+    0.0
+   ],
+   "normal": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "r": 13.9,
+   "led": false
+  },
+  {
+   "tipo": "vision",
+   "lado": -1,
+   "frente": [
+    -34.4,
+    116.11,
+    0.0
+   ],
+   "normal": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "r": 13.9,
+   "led": false
+  },
+  {
+   "tipo": "interior",
+   "lado": 1,
+   "frente": [
+    12.74,
+    124.28,
+    9.13
+   ],
+   "normal": [
+    0.412,
+    0.773,
+    -0.483
+   ],
+   "r": 7.4,
+   "led": true
+  },
+  {
+   "tipo": "interior",
+   "lado": -1,
+   "frente": [
+    -11.51,
+    123.92,
+    10.95
+   ],
+   "normal": [
+    0.274,
+    0.804,
+    0.528
+   ],
+   "r": 7.4,
+   "led": true
+  },
+  {
+   "tipo": "superior",
+   "lado": 1,
+   "frente": [
+    32.81,
+    110.51,
+    24.64
+   ],
+   "normal": [
+    0.451,
+    0.818,
+    0.357
+   ],
+   "r": 7.4,
+   "led": true
+  },
+  {
+   "tipo": "superior",
+   "lado": -1,
+   "frente": [
+    -32.65,
+    109.18,
+    25.09
+   ],
+   "normal": [
+    -0.362,
+    0.709,
+    0.605
+   ],
+   "r": 7.4,
+   "led": true
+  },
+  {
+   "tipo": "exterior",
+   "lado": 1,
+   "frente": [
+    58.21,
+    93.72,
+    10.67
+   ],
+   "normal": [
+    0.674,
+    0.716,
+    -0.184
+   ],
+   "r": 7.4,
+   "led": true
+  },
+  {
+   "tipo": "exterior",
+   "lado": -1,
+   "frente": [
+    -58.21,
+    94.07,
+    10.49
+   ],
+   "normal": [
+    -0.673,
+    0.684,
+    -0.281
+   ],
+   "r": 7.4,
+   "led": true
+  }
+ ],
+ "delta": {
+  "centro": [
+   0.0,
+   111.6,
+   34.6
+  ],
+  "normal": [
+   0.017,
+   0.826,
+   0.563
+  ],
+  "base_mm": 19.9,
+  "trazo_mm": 2.4,
+  "glitch": [
+   [
+    -0.05,
+    0.12,
+    1.4
+   ],
+   [
+    0.4,
+    0.47,
+    -1.1
+   ],
+   [
+    0.66,
+    0.71,
+    0.8
+   ]
+  ]
+ },
+ "caja": [
+  [
+   -94.0,
+   -19.6,
+   -112.2
+  ],
+  [
+   93.9,
+   138.8,
+   126.6
+  ]
+ ],
+ "textura": 2048,
+ "piezas": {
+  "mascara": {
+   "vertices": 61346,
+   "caras": 97744
+  },
+  "interior": {
+   "vertices": 1492,
+   "caras": 2254
+  },
+  "fibras": {
+   "vertices": 9514,
+   "caras": 19008
+  },
+  "lente_0": {
+   "vertices": 1710,
+   "caras": 3416
+  },
+  "lente_1": {
+   "vertices": 1710,
+   "caras": 3416
+  },
+  "lente_2": {
+   "vertices": 1610,
+   "caras": 3216
+  },
+  "lente_3": {
+   "vertices": 1610,
+   "caras": 3216
+  },
+  "lente_4": {
+   "vertices": 1610,
+   "caras": 3216
+  },
+  "lente_5": {
+   "vertices": 1610,
+   "caras": 3216
+  },
+  "lente_6": {
+   "vertices": 1610,
+   "caras": 3216
+  },
+  "lente_7": {
+   "vertices": 1610,
+   "caras": 3216
+  },
+  "iris_0": {
+   "vertices": 480,
+   "caras": 960
+  },
+  "iris_1": {
+   "vertices": 480,
+   "caras": 960
+  },
+  "iris_2": {
+   "vertices": 976,
+   "caras": 1976
+  },
+  "iris_3": {
+   "vertices": 976,
+   "caras": 1976
+  },
+  "iris_4": {
+   "vertices": 976,
+   "caras": 1976
+  },
+  "iris_5": {
+   "vertices": 976,
+   "caras": 1976
+  },
+  "iris_6": {
+   "vertices": 976,
+   "caras": 1976
+  },
+  "iris_7": {
+   "vertices": 976,
+   "caras": 1976
+  },
+  "luz_2": {
+   "vertices": 96,
+   "caras": 188
+  },
+  "luz_3": {
+   "vertices": 96,
+   "caras": 188
+  },
+  "luz_4": {
+   "vertices": 96,
+   "caras": 188
+  },
+  "luz_5": {
+   "vertices": 96,
+   "caras": 188
+  },
+  "luz_6": {
+   "vertices": 96,
+   "caras": 188
+  },
+  "luz_7": {
+   "vertices": 96,
+   "caras": 188
+  },
+  "delta": {
+   "vertices": 182,
+   "caras": 360
+  },
+  "delta_pintura": {
+   "vertices": 44,
+   "caras": 80
+  },
+  "film": {
+   "vertices": 256,
+   "caras": 504
+  }
+ },
+ "bytes": {
+  "bin": 2930944,
+  "gz": 2076679,
+  "d8_color.webp": 445284,
+  "d8_color_1k.webp": 168706,
+  "d8_normal.webp": 792914,
+  "d8_normal_1k.webp": 252114,
+  "d8_orm.webp": 203392
+ }
+}
