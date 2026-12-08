@@ -5,7 +5,7 @@ F mandíbula: línea del labio inferior, mentón partido, mentonianos · G enfoq
 → remesh 0,25 mm → H colmillos nítidos (sección de lente con aristas, curvos, punta 0,6 mm) + encías, sin suavizar."""
 import sys, json, numpy as np, trimesh, bpy, manifold3d as m3d
 import scipy.sparse as sps
-SP = sys.argv[1]; sys.path.insert(0, __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '..', '..'))); sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+SP = sys.argv[1]; sys.path.insert(0, __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '..', '..'))); sys.path.insert(0, SP + '/faz')
 import vestir as VS; from cav import cav
 def log(*a): print(*a, flush=True)
 d = np.load(f'{SP}/faz/mask3.npz'); V, F = d['V'].astype(float), d['T']
@@ -28,10 +28,12 @@ def pliegue(a, b, prof, ancho, cresta=0.45, lado=1):
     return taper * (-prof * np.exp(-(dd / ancho) ** 2) + cresta * prof * np.exp(-((dd - 1.6 * ancho) / (0.9 * ancho)) ** 2) * (sgn > 0))
 D = np.zeros(len(V))
 for sx in (1, -1):
-    for k in range(5):                                                                     # A gruñido
-        a = (sx * (4.5 + 1.0 * k), 12.0 - 5.2 * k); b = (sx * (15.0 + 2.2 * k), 16.0 - 4.2 * k)
-        D += (Y > 116) * pliegue(a, b, 1.9 - 0.15 * k, 1.0, 0.6, lado=1)
-    D += pliegue((sx * 13.0, -24.0), (sx * 31.0, -50.0), 1.7, 1.3, 0.7, lado=sx)                    # B nasolabial
+    for k in range(7):                                                                     # A gruñido (D8: 7 pliegues, más hondos)
+        a = (sx * (4.5 + 1.0 * k), 12.0 - 5.2 * k); b = (sx * (16.0 + 2.4 * k), 16.5 - 4.0 * k)
+        D += (Y > 114) * pliegue(a, b, 2.6 - 0.18 * k, 1.05, 0.7, lado=1)
+    D += pliegue((sx * 13.0, -24.0), (sx * 32.0, -52.0), 2.5, 1.4, 0.8, lado=sx)                    # B nasolabial (D8 más hondo)
+    D += pliegue((sx * 2.0, -44.5), (sx * 27.0, -49.0), 1.6, 1.0, 1.1, lado=1)                     # D8 labio superior recogido: surco + rodete
+    D -= 2.2 * np.exp(-(((X - sx * 30.0) / 3.2) ** 2 + ((Z + 62.0) / 4.5) ** 2)) * (Y > 105)      # D8 comisura profunda
     r2 = ((X - sx * 30.0) / 9.0) ** 2 + ((Z + 30.0) / 11.0) ** 2; D += 1.3 * np.exp(-r2) * (Y > 105)  # músculo de la mejilla
     D -= 3.0 * np.exp(-(((X - sx * 9.0) / 3.4) ** 2 + ((Z + 37.5) / 1.8) ** 2)) * (Y > 125)        # C fosas nasales (alargadas)
     for sgn_, prof_ in ((1, 1.0),):
@@ -44,7 +46,7 @@ for sx in (1, -1):
     for k, ang in enumerate((-18, 2, 22)):                                                 # patas de gallo
         a_ = np.radians(ang); o = np.array([sx * 46.0, 0.0]); b = o + np.array([sx * np.cos(a_), np.sin(a_)]) * 11
         D += (Y > 95) * pliegue(o, b, 0.8, 0.6, 0.5)
-    D += pliegue((sx * 2.0, -81.0), (sx * 25.0, -77.0), 2.6, 1.2, 0.7, lado=-1)                # F línea del labio inferior
+    D += pliegue((sx * 2.0, -81.0), (sx * 26.0, -77.0), 3.3, 1.3, 1.0, lado=-1)                # F línea del labio inferior (D8)
     dd, t = seg_dist(X, Z, (sx * 9.0, -106.0), (sx * 31.0, -84.0))                               # arista de la mandíbula
     D += np.sin(np.pi * t) ** 0.6 * (1.9 * np.exp(-(dd / 1.8) ** 2) - 0.9 * np.exp(-((dd - 3.6) / 1.4) ** 2))
     D += 1.7 * np.exp(-(((X - sx * 8.5) / 5.0) ** 2 + ((Z + 93.0) / 5.5) ** 2))                 # mentonianos
@@ -131,12 +133,39 @@ for sx in (1, -1):
 ENC = []
 for sx in (1, -1):
     for z0, yb, xs in ((-51.5, 129.0, (0, 6, 12, 18, 23, 27)), (-77.5, 126.0, (0, 6, 12, 17, 22, 25))):                           # encías
-        pts = [np.array([sx * x, yb - 0.018 * x * x, z0 - 0.02 * x]) for x in xs]; ENC.append(tubo(pts, 2.4))
+        pts = [np.array([sx * x, yb - 0.018 * x * x, z0 - 0.02 * x]) for x in xs]; ENC.append(tubo(pts, 2.9))    # D8: encía más visible
 rep['colmillos'] = dict(caninos_sup_mm=29, raiz_canino_mm=[9.2, 7.2], caninos_ext_mm=21, colmillos_inf_orco_mm=25, incisivos=10, premolares=2, encias=4, punta_mm=1.0)
 DT = m3d.Manifold.batch_boolean(D_, m3d.OpType.Add); EN = m3d.Manifold.batch_boolean(ENC, m3d.OpType.Add) - DT
+# D8 · cuernos mayores y corona: barridos cúbicos de sección elíptica con quilla, punta afilada
+def seccion(r, ar=0.8, quilla=0.14, n=40):
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False); k = 1 + quilla * np.exp(-((np.angle(np.exp(1j * (a - np.pi / 2)))) / 0.45) ** 2)
+    return np.c_[r * k * np.cos(a), r * ar * k * np.sin(a)]
+def cuerno(P, r0, rt=0.7, n=40, ar=0.8, giro=0.0, arriba=np.array([0, 0, 1.0])):
+    P = [np.array(p, float) for p in P]; Q, FR, SC = [], [], []
+    for i, t in enumerate(np.linspace(0, 1, n)):
+        p = (1 - t) ** 3 * P[0] + 3 * (1 - t) ** 2 * t * P[1] + 3 * (1 - t) * t ** 2 * P[2] + t ** 3 * P[3]
+        tg = 3 * (1 - t) ** 2 * (P[1] - P[0]) + 6 * (1 - t) * t * (P[2] - P[1]) + 3 * t ** 2 * (P[3] - P[2]); tg /= np.linalg.norm(tg)
+        u = arriba - (arriba @ tg) * tg; u /= np.linalg.norm(u); v = np.cross(tg, u); g = giro * t; u, v = u * np.cos(g) + v * np.sin(g), -u * np.sin(g) + v * np.cos(g)
+        k = (1 - t ** 1.35) * (1 - t) ** 0.28; Q.append(p); FR.append((u, v)); SC.append(seccion(rt + (r0 - rt) * k, ar))
+    tge = P[3] - P[2]; tge /= np.linalg.norm(tge); return loft(Q, FR, SC, punta=P[3] + tge * 0.8)
+HO = []; rep['cuernos'] = []
+for sx in (1, -1):
+    Pm = [(sx * 56.0, 70.0, 46.0), (sx * 80.0, 66.0, 62.0), (sx * 98.0, 36.0, 96.0), (sx * 88.0, 6.0, 126.0)]
+    HO.append(cuerno(Pm, 12.5, giro=0.5 * sx)); rep['cuernos'].append(dict(tipo='mayor', base=Pm[0], punta=Pm[3], radio_base_mm=12.5))
+    for x, y_, z_, L_, r_, lean in ((14.0, 79.0, 74.0, 31.0, 6.2, 0.30), (31.0, 72.5, 72.0, 23.0, 5.4, 0.75)):   # C47: corona orgánica
+        r0 = np.array([sx * x, y_, z_]); up_ = np.array([0, -0.18, 1.0]); up_ /= np.linalg.norm(up_); lado_ = np.array([sx * 1.0, 0, 0]); atras = np.array([0, -1.0, 0])
+        Pc = [r0, r0 + up_ * 0.35 * L_ + np.array([0, 0.08 * L_, 0]), r0 + up_ * 0.75 * L_ + lado_ * lean * 0.25 * L_ + atras * 0.12 * L_,
+              r0 + up_ * L_ + lado_ * lean * 0.42 * L_ + atras * 0.38 * L_]
+        HO.append(cuerno(Pc, r_, n=28, ar=0.85, giro=0.4 * sx)); rep['cuernos'].append(dict(tipo='corona', base=r0.round(1).tolist(), largo_mm=L_))
+r0 = np.array([0.0, 81.0, 74.0]); dv = np.array([0.0, -0.55, 1.0]); dv /= np.linalg.norm(dv)
+HO.append(cuerno([r0, r0 + dv * 14 + np.array([0, 3, 0]), r0 + dv * 30 + np.array([0, -6, 0]), r0 + dv * 40 + np.array([0, -15, -3])], 7.2, n=30, ar=0.85)); rep['cuernos'].append(dict(tipo='corona central', base=r0.tolist(), largo_mm=40))
+HOm = m3d.Manifold.batch_boolean(HO, m3d.OpType.Add)
+cajaH = lambda X, Y, Z: np.maximum.reduce([-112 - X, X - 112, -40 - Y, Y - 100, 28 - Z, Z - 145])
+McH = VS.to_m(*VS.mesh_field(lambda X, Y, Z: np.maximum(cav(X, Y, Z) - 1.5, cajaH(X, Y, Z)), (-114, -42, 26), (114, 102, 147), 0.8))
+HOm = HOm - McH; log('cuernos', len(HO), round(HOm.volume() / 1000, 1), 'cm3')
 Mc = VS.to_m(*VS.mesh_field(lambda X, Y, Z: cav(X, Y, Z) - 1.5, (-60, 70, -120), (60, 150, -20), 0.7))
-Vt, Tt = VS.from_m((DT + EN) - Mc)
-V, F = remesh(np.vstack([Vd0, Vt]), np.vstack([Fd0, Tt + len(Vd0)]), 0.20, 3600000); log('remesh único (piel + dientes)', len(F))
+Vt, Tt = VS.from_m(((DT + EN) - Mc) + HOm)
+V, F = remesh(np.vstack([Vd0, Vt]), np.vstack([Fd0, Tt + len(Vd0)]), 0.20, 4000000); log('remesh único (piel + dientes + cuernos)', len(F))
 M = max(VS.to_m(V, F).decompose(), key=lambda p: p.volume())
 V, F = VS.from_m(max(M.decompose(), key=lambda p: p.volume()))
 np.savez(f'{SP}/faz/mask3d.npz', V=V, T=F); Vd, Td = VS.from_m(DT); np.savez(f'{SP}/faz/dientes.npz', V=Vd, T=Td); Ve, Te = VS.from_m(EN); np.savez(f'{SP}/faz/encias.npz', V=Ve, T=Te)

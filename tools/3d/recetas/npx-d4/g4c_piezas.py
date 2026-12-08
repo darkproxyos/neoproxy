@@ -177,7 +177,10 @@ for (z0, z1, dx) in GLITCH:
 rep['glitch'] = dict(lado='mejilla izquierda', franjas=GLITCH)
 ps = sorted(Mf.decompose(), key=lambda q_: -q_.volume()); Mf = ps[0]
 Mf = Mf.simplify(0.005)                                                            # limpieza: astillas de las booleanas
-Vf, Tf = VS.from_m(Mf); np.savez(f'{OUT}/mascara.npz', V=Vf, T=Tf); write_stl_t(f'{OUT}/mascara_D.stl', Vf, Tf)
+Vf, Tf = VS.from_m(Mf)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from sanea import sin_astillas
+Vf, Tf, n_ast = sin_astillas(Vf, Tf); rep['astillas_sueltas_quitadas'] = int(n_ast)   # C47: el simplify deja colgajos de área nula
+np.savez(f'{OUT}/mascara.npz', V=Vf, T=Tf); write_stl_t(f'{OUT}/mascara_D.stl', Vf, Tf)
 tm = trimesh.Trimesh(Vf, Tf, process=False); ext_ = (Vf.max(0) - Vf.min(0)).round(1).tolist()
 rep['mascara'] = dict(tris=len(Tf), volumen_cm3=round(Mf.volume() / 1000, 1), estanca=bool(tm.is_watertight), islas_descartadas=len(ps) - 1, caja_mm=ext_,
                       entra_en_la_cama=bool(np.all(np.sort(ext_) <= np.sort([300, 300, 330]))), peso_estimado_g=round(Mf.volume() / 1000 * 1.24 * 0.6))

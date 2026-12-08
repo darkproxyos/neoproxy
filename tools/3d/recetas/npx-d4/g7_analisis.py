@@ -38,7 +38,7 @@ np.savez(f'{SP}/faz/espesor_muestras.npz', P=P[ok], t=t)
 nz = m.face_normals[:, 1]; A = m.area_faces; low = m.triangles_center[:, 1] < V[:, 1].min() + 1.0
 over = (nz < -np.cos(np.radians(50))) & ~low
 r['voladizo_area_cm2'] = round(float(A[over].sum()) / 100, 1); r['voladizo_pct'] = round(float(A[over].sum() / A.sum() * 100), 1)
-sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); from cav import cav as _cav
+sys.path.insert(0, SP + '/faz'); from cav import cav as _cav
 inner = _cav(*m.triangles_center.T) < 0.6
 r['voladizo_exterior_cm2'] = round(float(A[over & ~inner].sum()) / 100, 1)
 # holgura con la cara

@@ -11,7 +11,7 @@ anillos_fibra.npz, fibras.npz, domo_vision.npz, domo_led.npz, iris_vision.npz, i
 import sys, json, numpy as np, trimesh, manifold3d as m3d
 import scipy.sparse as sps
 from scipy.spatial import cKDTree
-SP = sys.argv[1]; sys.path.insert(0, __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '..', '..'))); sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+SP = sys.argv[1]; sys.path.insert(0, __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '..', '..'))); sys.path.insert(0, SP + '/faz')
 import vestir as VS; from cav import cav
 def log(*a): print(*a, flush=True)
 d = np.load(f'{SP}/faz/mask3e.npz'); V, F = d['V'].astype(float), d['T']
@@ -173,6 +173,8 @@ for nm, pts in rutas:
                     inicio=p0.round(1).tolist(), agujero_al_interior_mm=round(float(Lt), 1)))
 log('fibras', len(fjs))
 B = U(bis); C = U(bor + gro)
+_cj = lambda X, Y, Z: np.maximum.reduce([-86 - X, X - 86, 58 - Y, Y - 142, -42 - Z, Z - 52])                      # C47: biseles a ≥ 1,8 mm de la cara
+B = B - VS.to_m(*VS.mesh_field(lambda X, Y, Z: np.maximum(cav(X, Y, Z) - 1.8, _cj(X, Y, Z)), (-88, 56, -44), (88, 144, 54), 0.6))
 M2 = ((M + U(rel_) + U(mangas)) + B) - C
 ps = sorted(M2.decompose(), key=lambda q_: -q_.volume()); M2 = ps[0]
 log('islas', [round(q_.volume(), 1) for q_ in ps[1:] if q_.volume() > 0.5])

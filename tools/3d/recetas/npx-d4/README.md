@@ -17,11 +17,16 @@ Carpeta de trabajo `SP` (fuera del repo): `trellis_in/d_trellis.glb`, `hunyuan_i
 | | `g2_calce.py SP`, `g2b_cortes.py SP s rot avance` | calce de máscara: ojos de D sobre los del usuario; cortes de control |
 | | `g_tex.py SP` | muestras de textura TRELLIS con pasa-altos (pinceladas → relieve) |
 | ciclos | `corre.sh SP 1 N "nota"` | forma → escultura → cortes → atributos → análisis (`bitacora.json`) |
-| demonio | `g4d_demonio.py SP` (o `corre.sh SP 25 …`) | pliegues de gruñido, nasolabial, fosas y alas, ceño en V, cuencas, mandíbula ósea, enfoque en dos escalas; colmillos y encías como barridos cerrados de sección de lente; remesh único volumétrico |
-| micro | `g4e_micro.py SP` (o `corre.sh SP 26 …`) | cuero Voronoi en dos escalas, venas ramificadas sobre la superficie, anillos de cuerno, rejilla hex y rayones en la placa, estrías de colmillo, trenza de cable (0,1–1 mm) |
+| demonio | `g4d_demonio.py SP` (o `corre.sh SP 25 …`) | pliegues de gruñido, nasolabial, fosas y alas, ceño en V, cuencas, mandíbula ósea, enfoque en dos escalas; colmillos y encías como barridos cerrados de sección de lente; D8: gruñido de 7 pliegues, comisura y labio inferior marcados, 2 cuernos de carnero desde las sienes y corona orgánica de 5 púas (barridos Bézier de sección elíptica con quilla, raíz en el borde de la frente); remesh único volumétrico |
+| micro | `g4e_micro.py SP` (o `corre.sh SP 26 …`) | D8: fibras Giger (campo de direcciones anatómico por tensores → integral de línea sobre ruido en dos escalas, atenuadas en paredes finas y junto a la boca; `CUERO=1` vuelve al cuero Voronoi), venas, anillos de cuerno, rejilla hex y rayones en la placa, estrías de colmillo, trenza de cable (0,1–1 mm) |
 | ojos D7 | `g4f_ojos.py SP` (o `corre.sh SP 27 …`) | D7 cyborg: 8 ojos en racimo (2 de visión con domo transparente, 6 LED de 5 mm con iris calado), biseles de un solo perfil, carne que abraza el bisel (hinchazón, pliegues, manga con grietas de cuero), relleno de la cuenca vieja, ranuras para fibra óptica de brillo lateral; `ojos.json` |
 | reel | `g11_reel.py SP salida muestras ancho todo` → `g12_post.py entrada salida` → `g13_sonido.py plan.json sonido.wav` | reel vertical 9:16: 5 planos, encendido de LEDs, barrido de luz, humo vivo, brasas junto al lente, arcos; posproducción (bloom, destello anamórfico, aberración, glitch en cortes, títulos que se decodifican) y sonido sintetizado sincronizado con `plan.json`. HDRI y tipografías: paquetes npm `@pmndrs/assets` (CC0) y `@fontsource/{michroma,rajdhani,share-tech-mono}` (OFL) desempacados en `SP/reel/dl` |
 | | `diag_cruces.py malla.npz …` | autointersecciones por ojo/zona (BVH de Blender) |
+| | `sanea.py entrada.npz salida.npz` | quita astillas sueltas que deja el simplify (g4c ya lo usa); el resto de sus funciones de reparación de pliegues quedan como registro: rellenar o alisar los pliegues de 0,1 mm creó más cruces de los que quitó |
+| | `g6_empaque_d8.py SP` | ficha `npx-d8.json`, lámina contra la referencia, evolución D7 → D8, rúbrica, zip |
+| web | `g18_web.py SP salida [caras] [tex]` | D para el perfil web (`/proxyverse/d`, `components/proxyverse/AgentFaceViewer.tsx`): malla de 100 k caras, UV cortado sobre una copia alisada, color / normales / metal-rugosidad horneados desde la malla de producción, gestos de `expresiones.py` como morph targets dispersos, piezas de ojo por ojo; binario `NPXD` + `d8.json` + WebP (2K y 1K) |
+| | `g19_poster.py SP salida.png muestras ancho` | póster del perfil: rostro completo de frente en Cycles con el mismo encuadre que la cámara del visor |
+| | `expresiones.py` | respira · ceño · gruñido · mandíbula · entrecierra como campos de desplazamiento en mm (los comparten la web y la animación) |
 | | `g6_empaque_d7.py SP` | ficha `npx-d7.json`, lámina contra la referencia, evolución, rúbrica profesional, zip |
 | FX | `g5_fx.py SP prefijo muestras ancho vistas` | luz real de LEDs, humo volumétrico, brasas, arcos en el halo, macros (`macro_boca`, `macro_ojo`, `macro_placa`, `macro_cuerno`), `ARCILLA=1`, `SIN_HUMO=1`, posproducción |
 | | `g8_impresion.py`, `g9_soporte.py`, `g10_qa.py` | orientación y estimación de impresión, probeta, soporte y halo, control de calidad |
@@ -55,3 +60,11 @@ impresión, electrónica, armado y pintura.
 - La visión se mide como cono continuo desde la pupila; contar rayos sueltos por cualquier abertura infla el número.
 - La manga de carne con ruido de senos periódicos parece tela; ruido irregular + grietas de la misma escala que la piel
   la funden con la escultura.
+- Web (D8): smart project sobre la malla con relieve hace una isla por triángulo (textura inútil, costuras por todos lados);
+  cortar el UV en una copia muy alisada de la misma malla y devolver la forma real antes de hornear da islas grandes y
+  baja los vértices partidos de 111 k a 61 k. En Babylon con `useRightHandedSystem` las caras salen al revés con el
+  orden antihorario de trimesh/Blender: el visor invierte el orden al leer. Normales horneadas por Blender (OpenGL) con
+  tangentes MikkTSpace exportadas: sin invertir X ni Y.
+- Pliegues de 0,1 mm que dejan las booleanas (pares cruzados): no rellenar ni alisar a ciegas — en zonas estrechas
+  (comisura, surcos de fibra) ambos arreglos juntan las dos caras y crean más cruces. Un slicer los ignora; se dejan
+  anotados en el QA.
