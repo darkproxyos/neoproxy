@@ -35,6 +35,13 @@ piel = ~(inner | diente | cable | placa)
 k = lambda b: suave(b.astype(float), 2)
 kp, kd, kc, kpl, kcu = k(piel & ~cuerno), k(diente), k(cable), k(placa), k(cuerno)
 lejos_borde = np.clip((dcav - 0.8) / 1.5, 0, 1)
+# zonas de descanso (como en la escultura profesional): el detalle fino se concentra en los focos (ojos, boca, Δ, ceño)
+# y se calma en los planos amplios de mejillas y frente
+import os as _os
+FOC = [(0, 128, -64), (0, 112, 35), (0, 118, 18)] + [(sx * x, y, z) for sx in (1, -1) for (x, y, z) in ((34.4, 115, 0), (12, 124, 10), (32, 109, 24), (57, 93, 11))]
+dfoc, _ = cKDTree(np.array(FOC, float)).query(V, workers=-1)
+descanso = np.clip(1.0 - (dfoc - 24.0) / 40.0, float(_os.environ.get('DESCANSO_MIN', 0.3)), 1.0)
+descanso = np.where(np.abs(X) > 70, np.maximum(descanso, 0.6), descanso)                    # sienes y cuernos conservan textura
 D = np.zeros(len(V))
 # a piel de cuero (Voronoi F2−F1)
 cel = 2.2; lo, hi = V.min(0) - 3, V.max(0) + 3
@@ -47,7 +54,7 @@ ruido = 0.5 + 0.5 * np.sin(0.09 * X + 1.1) * np.sin(0.07 * Z - 0.4) * np.cos(0.0
 fino = np.clip(np.exp(-(((np.abs(X) - 34) / 18) ** 2 + (Z / 16) ** 2)) + np.exp(-((X / 22) ** 2 + ((Z + 60) / 18) ** 2)) + 0.5 * (1 - ruido), 0, 1)
 grieta = (1 - fino) * np.exp(-(f21 / 0.22) ** 2) + fino * np.exp(-(f21b / 0.16) ** 2)
 prof = 0.16 + 0.14 * ruido; bulto = np.clip(dv[:, 0] / (0.6 * cel), 0, 1)
-D += kp * (-prof * grieta + 0.06 * (1 - bulto))
+D += kp * descanso * (-prof * grieta + 0.06 * (1 - bulto))
 log('a cuero', round(float(seeds.shape[0])))
 # b venas: caminatas ramificadas sobre la superficie
 kdV = cKDTree(V)

@@ -48,10 +48,18 @@ else: mk.data.materials.append(attr_material())
 EMI = float(env('EMIS', 1.0))
 def add(npz, mat, smooth=True):
     z = np.load(npz); o = mesh_obj(os.path.basename(npz), z['V'], z['T'], smooth=smooth); o.data.materials.append(mat); return o
-add(f'{FI}/lentes_puestas.npz', principled('lente', (0.9, 0.05, 0.03), 0.15, emis=(1.0, 0.06, 0.03), estr=14 * EMI))
+D7 = os.path.exists(f'{FI}/piezas.json') and 'ojos_d7' in open(f'{FI}/piezas.json').read() and os.path.exists(f'{SP}/faz/iris_puestos.npz')
+if D7: add(f'{FI}/lentes_puestas.npz', principled('lente', (1.0, 0.16, 0.12), 0.03, trans=1.0, coat=0.6, emis=(1.0, 0.06, 0.03), estr=0.35 * EMI))   # domo de vidrio rojo
+else: add(f'{FI}/lentes_puestas.npz', principled('lente', (0.9, 0.05, 0.03), 0.15, emis=(1.0, 0.06, 0.03), estr=14 * EMI))
+if D7:
+    add(f'{SP}/faz/iris_puestos.npz', principled('iris', (0.035, 0.034, 0.04), 0.32, metal=1.0), smooth=False)
+    add(f'{SP}/faz/luz_ojos.npz', principled('luz_ojo', (1.0, 0.1, 0.05), 0.5, emis=(1.0, 0.06, 0.025), estr=float(env('LUZ_OJO', 60)) * EMI), smooth=False)
 add(f'{FI}/delta_inserto.npz', principled('delta', (0.9, 0.08, 0.05), 0.3, emis=(1.0, 0.10, 0.05), estr=10 * EMI), smooth=False)
 add(f'{FI}/delta_pintura.npz', principled('pintura', (0.01, 0.01, 0.012), 0.6), smooth=False)
 add(f'{SP}/faz/film.npz', principled('film', (0.20, 0.004, 0.004), 0.04, coat=1.0, emis=(1.0, 0.04, 0.02), estr=0.35 * EMI))
+if os.path.exists(f'{SP}/faz/fibras.npz') and os.path.exists(f'{FI}/piezas.json') and 'ojos_d7' in open(f'{FI}/piezas.json').read():   # D7: fibras luminosas
+    mfib = principled('fibra', (1.0, 0.12, 0.06), 0.3, emis=(1.0, 0.07, 0.035), estr=float(env('FIBRA_E', 4)) * EMI); add(f'{SP}/faz/fibras.npz', mfib)
+    if os.path.exists(f'{SP}/faz/anillos_fibra.npz') and np.load(f'{SP}/faz/anillos_fibra.npz')['V'].size: add(f'{SP}/faz/anillos_fibra.npz', mfib)
 # maniquí, pedestal, halo
 neck = lambda X, Y, Z: np.sqrt(X ** 2 + ((Y - 6) * 1.12) ** 2) - 46.0
 maniq = lambda X, Y, Z: np.maximum(VS.smin(VS.head(X, Y, Z), np.maximum(neck(X, Y, Z), np.maximum(Z + 245, -Z - 40)), 12.0), -(Z + 246))
@@ -95,7 +103,7 @@ def punto(loc, col, energy, r=1.5):
     L = bpy.data.lights.new('p', 'POINT'); L.energy = energy; L.color = col; L.shadow_soft_size = r
     o = bpy.data.objects.new('p', L); S.collection.objects.link(o); o.location = loc
 if FXON:
-    LW = float(env('LED_W', 2200))
+    LW = float(env('LED_W', 900 if D7 else 2200))
     for o in pz['ojos_led']:
         p = np.array(o['centro']) - np.array(o['eje']) * 2.5; punto(tuple(p), (1.0, 0.08, 0.04), LW)
     dl = np.array(pz['delta']['centro']) + np.array(pz['delta']['normal']) * 3.0; punto(tuple(dl), (1.0, 0.12, 0.06), LW * 1.6)

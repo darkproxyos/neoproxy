@@ -50,7 +50,13 @@ for sx in (1, -1):
     for ax, rng in (('h', np.radians(np.arange(-70, 71, 1.0))), ('v', np.radians(np.arange(-60, 61, 1.0)))):
         dirs = np.array([[np.sin(a_), np.cos(a_), 0] if ax == 'h' else [0, np.cos(a_), np.sin(a_)] for a_ in rng])
         hit = mL.ray.intersects_any(np.repeat(pu[None], len(dirs), 0), dirs)
-        free = rng[~hit]; hs.append(round(float(np.degrees(free.max() - free.min())) if len(free) else 0.0, 0))
+        i0 = int(np.argmin(np.abs(rng)))                                            # cono continuo hacia el frente (no rayos sueltos por otras aberturas)
+        if hit[i0]: hs.append(0.0); continue
+        lo_ = i0
+        while lo_ > 0 and not hit[lo_ - 1]: lo_ -= 1
+        hi_ = i0
+        while hi_ < len(rng) - 1 and not hit[hi_ + 1]: hi_ += 1
+        hs.append(round(float(np.degrees(rng[hi_] - rng[lo_])), 0))
     fov.append(dict(ojo='der' if sx > 0 else 'izq', horizontal_grados=hs[0], vertical_grados=hs[1]))
 r['vision'] = fov
 cm = m.center_mass; r['centro_masa_mm'] = cm.round(1).tolist()

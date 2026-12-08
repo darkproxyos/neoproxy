@@ -37,7 +37,11 @@ if _os.path.exists(f'{SP}/faz/dientes.npz'):                                    
     gris = gris | (dd_ < 0.45); k_encia = suave((de_ < 0.45).astype(float) * (dd_ >= 0.45), 1)
 else: k_encia = np.zeros(len(V))
 k_gris = suave((near * gris).astype(float) if not _os.path.exists(f'{SP}/faz/dientes.npz') else gris.astype(float), 2); k_in = suave(inner.astype(float), 1)
-k_piel = np.clip(1 - k_azul - k_negro - k_gris, 0, 1)
+k_met = np.zeros(len(V))
+if _os.path.exists(f'{SP}/faz/biseles.npz'):                                       # D7: biseles de ojo = metal oscuro
+    _b = np.load(f'{SP}/faz/biseles.npz'); _db, _ = cKDTree(trimesh.Trimesh(_b['V'], _b['T'], process=False).sample(300000)).query(V, workers=-1)
+    k_met = suave((_db < 0.35).astype(float), 1); k_azul = k_azul * (1 - k_met); k_negro = k_negro * (1 - k_met); k_gris = k_gris * (1 - k_met)
+k_piel = np.clip(1 - k_azul - k_negro - k_gris - k_met, 0, 1)
 # color de piel: tono de la textura, valor subido (carmesí profundo como la referencia)
 tv = np.clip(0.16 + 1.5 * v, 0, 0.50); piel = np.where(rojo[:, None], Cs / v[:, None] * tv[:, None], np.array([0.42, 0.05, 0.07]))
 piel = np.clip(piel, 0, 1) ** 2.2
@@ -52,17 +56,23 @@ C = C * (1 - 0.7 * cav[:, None]) + edg[:, None] * 0.12 * np.array([1.0, 0.55, 0.
 if _os.path.exists(f'{SP}/faz/encias.npz'):
     dg_, _ = cKDTree(trimesh.Trimesh(en['V'], en['T'], process=False).sample(200000)).query(V, workers=-1)
     tt = np.clip((dg_ - 1.0) / 14.0, 0, 1)[:, None]; marfil = np.array([0.30, 0.20, 0.11]) * (1 - tt) + np.array([0.80, 0.76, 0.66]) * tt
+    if _os.path.exists(f'{SP}/faz/biseles.npz'): marfil = np.array([0.035, 0.03, 0.03]) * (1 - tt) + np.array([0.56, 0.54, 0.53]) * tt ** 0.7   # D7: colmillos de cromo oscuro
     C = C * (1 - k_gris[:, None]) + marfil * k_gris[:, None]
 C = C * (1 - k_encia[:, None]) + np.array([0.10, 0.006, 0.012]) * k_encia[:, None]
+C = C * (1 - k_met[:, None]) + (np.array([0.05, 0.05, 0.056]) + edg[:, None] * 0.25) * k_met[:, None]
 C = C * (1 - k_in[:, None]) + np.array([0.012, 0.012, 0.014]) * k_in[:, None]
 rough = 0.42 * k_piel + 0.22 * k_negro + 0.30 * k_gris + 0.28 * k_azul; rough = rough + 0.25 * cav; rough = np.where(inner, 0.8, rough)
 metal = 0.35 * k_negro; coat = 0.8 * k_negro + 0.5 * k_azul; sss = (0.12 * k_piel + 0.10 * k_gris) * (1 - k_in); rough = rough * (1 - 0.35 * k_gris)
+if _os.path.exists(f'{SP}/faz/biseles.npz'):
+    metal = metal + 1.0 * k_gris + 0.95 * k_met; rough = rough * (1 - k_met) + 0.30 * k_met; sss = sss * (1 - k_gris)
+    metal = metal + 0.45 * k_negro; coat = coat - 0.6 * k_negro; rough = rough + 0.17 * k_negro                     # C44: placa de metal satinado, no plástico
 np.savez(f'{SP}/faz/final/mascara_attr.npz', V=V, T=F, C=np.clip(C, 0, 1).astype(np.float32), R=rough.astype(np.float32), MT=metal.astype(np.float32),
          CT=coat.astype(np.float32), SS=sss.astype(np.float32))
 print('clases %: piel', round(float(k_piel.mean() * 100)), 'placa', round(float(k_negro.mean() * 100)), 'colmillo', round(float(k_gris.mean() * 100)),
-      'cable', round(float(k_azul.mean() * 100)), 'interior', round(float(k_in.mean() * 100)))
+      'cable', round(float(k_azul.mean() * 100)), 'interior', round(float(k_in.mean() * 100)), 'metal', round(float(k_met.mean() * 100), 1))
 # mapa de pintura por zonas (colores planos, sin sombreado): guía para el pintor
 Z = (np.array([0.42, 0.04, 0.06]) ** 1.0 * k_piel[:, None] + np.array([0.06, 0.06, 0.07]) * k_negro[:, None] + np.array([0.75, 0.70, 0.60]) * k_gris[:, None]
      + np.array([0.30, 0.08, 0.75]) * k_azul[:, None])
+Z = Z * (1 - k_met[:, None]) + np.array([0.26, 0.26, 0.29]) * k_met[:, None]
 Z = Z * (1 - k_in[:, None]) + np.array([0.02, 0.02, 0.02]) * k_in[:, None]
 np.savez(f'{SP}/faz/final/mascara_zonas.npz', V=V, T=F, C=np.clip(Z, 0, 1).astype(np.float32))
