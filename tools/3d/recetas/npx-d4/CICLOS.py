@@ -41,4 +41,5 @@ CICLOS += [
 CICLOS += [
  (36, 'esculpido', 'Microdetalle: remesh 0,2 mm, cuero Voronoi, venas ramificadas, anillos de cuerno, rejilla hex y rayones en la placa, estrías en colmillos, trenza en cables', '36'),
  (37, 'esculpido', 'Microdetalle orgánico: cuero en dos escalas con ruido, hex más hondo, anillos más marcados, venas más gruesas', '37'),
+ (38, 'producción', 'QA: el relieve cruzaba paredes en pliegues estrechos (3978 pares) → BVH y atenuación local en dos pasadas, 0 cruces nuevos', '38'),
 ]
