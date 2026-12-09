@@ -89,6 +89,41 @@ meñique se hizo así, con el proceso de las máscaras M10 → M13: arcilla → 
 - El rig no deforma nada: los marcos giran, los actuadores se apuntan con Damped Track, el resorte del amortiguador se
   escala con un driver por distancia y los cables se rehacen desde sus anclas.
 
+## La mano (g15–g17): cinco dedos que son el mismo dedo
+Como haría un fabricante, los cinco dedos son el módulo del meñique (g12) a distinta escala: índice ×1,10, medio
+×1,20, anular ×1,14, meñique ×1,00 y el pulgar ×1,15, montado de costado: su carcasa es el motor de la CMC y su P1 el
+metacarpo. g12 hornea cada malla una sola vez y `instanciar(pref, escala, código)` arma un dedo completo (marcos, rig,
+resorte, cables y calcos con prefijo) que comparte esas mallas: la escena de ~1.580 piezas se arma en 5 s.
+
+| paso | script | qué hace |
+|---|---|---|
+| modelo | `g15_mano.py h.blend` | los cinco dedos + la palma (~170 piezas): travesaño de nudillos con ventanas para los conectores y separadores tubulares con su perno hasta la brida de cada dedo, rieles que se angostan hacia la muñeca, espina, puente y cruces; placa de control (SoC con disipador, 5 drivers, capacitores, inductores, conectores de los mazos), barras de cobre; dorso en una placa carpiana y cuatro de metacarpo que convergen con 1,6 mm de junta (nervio en relieve, rejillas, avellanados, placa de identificación con sus calcos); placa palmar con almohadillas abombadas y el emisor hexagrama (copa, lente, hexagrama de luz, bisel con seis tornillos); soporte en ángulo del pulgar; muñeca (brida, rodamiento, disco de acople con 12 pernos, dos conectores circulares con tuerca moleteada, prensaestopas y bota); mazos trenzados de cada dedo a la placa y el grueso que sale por la muñeca y cae al piso con dos cables de potencia. `.json` con el conteo por tipo |
+| fotos | `POSE=relajada g16_mano_render.py h.blend f 64 1600 heroe,dorso,palma,pulgar,nudillos,emisor,muneca` | el estudio de g13 alejado 2,4 veces (energía ×2,4²); luz desde abajo sólo en las vistas de la palma; poses `abierta`, `extendida`, `relajada`, `puno`, `senala`, `garra`; `MODO=arcilla|alambre`, `DESPIECE=k` |
+| animación | `g16_mano_render.py h.blend anim/c 16 1120 anim` | 12 s: despiece → se arma la palma y después cada dedo del meñique al pulgar → el emisor arranca → ola de dedos → puño → abre |
+| video | `g17_mano_video.py h.blend anim/ mano.mp4` | lluvia de clics (uno por pieza, más bajos por la densidad), un soplido por dedo, chispazos y tono del emisor, servos de la ola, acorde de cinco servos con traqueteo y golpe al cerrar el puño, silbido al abrir; 1080p y rótulo |
+
+### Ciclos
+1. Arcilla: se lee como mano, pero el pulgar colgaba bajo y paralelo a los dedos, el dorso era una tapa de caja, la
+   palma una losa y la muñeca terminaba en una varilla (el mazo recto).
+2. Dorso en placas de metacarpo que convergen, con juntas que dejan ver la mecánica; almohadillas abombadas; el mazo
+   pasa por un prensaestopas y cae al piso con los cables de potencia.
+3. Pulgar definido por vectores (hacia dónde apunta y hacia dónde mira la uña) en lugar de ángulos de Euler: con la uña
+   hacia afuera su flexión lo cruza por debajo de la palma (oposición); menos caído; soporte en ángulo al riel.
+4. Material: los calcos se leían al revés desde el lado del pulgar. El meñique se diseñó con su lado radial en +x: es
+   un meñique izquierdo. La mano pasó a ser la izquierda (ver lecciones). El charco de luz del emisor en el piso se
+   veía como mancha desde arriba (se atenúa en las vistas del dorso y en la animación arranca al terminar el
+   ensamble); el piso se vuelve satinado lejos para que los reflejos de las luces no dibujen rectángulos; el soporte
+   del pulgar pasó a anodizado (el aluminio se quemaba a blanco).
+
+### Lecciones
+- Reflejar una colocación sin reflejar la pieza: Sx·R·Sx sigue siendo una rotación. La palma se arma como derecha y se
+  refleja entera (`Manifold.mirror`); los dedos no (sus calcos quedarían en espejo): se colocan con x y abducción
+  invertidas, y el render refleja vistas, luces y abducción con `scene['espejo']`.
+- La orientación de un texto se verifica con una vista ortográfica cenital, no a ojo en una de 3/4: girarlo 180° para
+  "arreglarlo" lo dejó al revés justo en las vistas que importan.
+- manifold3d sólo rellena polígonos antihorarios: `pol()` los orienta antes de extruir.
+- Una malla horneada por pieza, compartida por todas las instancias: cinco dedos cuestan lo mismo que uno.
+
 ## Historia: v1 y v2 (cuerpo de luz y la Forja)
 Genos como ser trascendente: un cuerpo de luz azul con costuras que brillan, una retícula celular bajo la piel, ojos de luz
 sin pupila (el derecho con el hexagrama) y el núcleo del pecho con el hexagrama y, detrás de dos compuertas, la brasa
