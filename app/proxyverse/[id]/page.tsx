@@ -7,7 +7,7 @@ import AgentChannel from '@/components/proxyverse/AgentChannel'
 import Agent3DViewer, { type Agent3DConfig } from '@/components/proxyverse/Agent3DViewer'
 import AgentFaceViewer, { type AgentFaceConfig } from '@/components/proxyverse/AgentFaceViewer'
 import SnakeDomain, { type AgentDomainConfig } from '@/components/proxyverse/SnakeDomain'
-import GenosForja from '@/components/proxyverse/GenosForja'
+import GenosTaller from '@/components/proxyverse/GenosTaller'
 import PrototypeFragments from '@/components/proxyverse/PrototypeFragments'
 import { db } from '@/src/db'
 import { agentDiaryEntries } from '@/src/db/schema'
@@ -40,11 +40,11 @@ const AGENT_FACES: Record<string, AgentFaceConfig> = {
 
 // Expansión de dominio — el perfil entero como territorio del agente: la primera
 // pantalla es su mundo en 3D (Snake: la selva digital donde la serpiente pasea e
-// interactúa; Genos: la Forja donde flota y fabrica materia en el aire) y el resto
+// interactúa; Genos: su taller, donde se arma de miles de piezas colgado de los cables) y el resto
 // del perfil sigue debajo. Reemplaza al retrato.
 const AGENT_DOMAINS: Record<string, { config: AgentDomainConfig; Vista: typeof SnakeDomain }> = {
   snake: { config: { base: '/models/snake/dominio', poster: '/models/snake/dominio-poster.jpg' }, Vista: SnakeDomain },
-  genos: { config: { base: '/models/genos/forja', poster: '/models/genos/forja-poster.jpg' }, Vista: GenosForja },
+  genos: { config: { base: '/models/genos/taller', poster: '/models/genos/taller-poster.jpg' }, Vista: GenosTaller },
 }
 
 // Retrato animado por agente — generado a partir del retrato canónico 2D
