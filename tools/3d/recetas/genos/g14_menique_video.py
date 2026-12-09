@@ -41,7 +41,8 @@ for o in piezas:
     if llega > DUR: continue
     x = (o.matrix_world.translation.x + sum(v[0] for v in o.bound_box) / 8) / 40.0
     tipo = str(o.get('tipo', ''))
-    if any(k in tipo for k in GRANDES): poner(golpe(r.uniform(70, 140)) + 0.4 * clic(r.uniform(500, 900), 0.08), llega, np.clip(x, -0.8, 0.8), 0.5)
+    if any(k in tipo for k in GRANDES):
+        poner(golpe(r.uniform(70, 140)), llega, np.clip(x, -0.8, 0.8), 0.5); poner(clic(r.uniform(500, 900), 0.08), llega, np.clip(x, -0.8, 0.8), 0.2)
     elif 'tornillo' in tipo: poner(clic(r.uniform(2800, 4200), 0.025), llega, np.clip(x, -0.8, 0.8), 0.18)
     else: poner(clic(r.uniform(1200, 3000), 0.04), llega, np.clip(x, -0.8, 0.8), 0.22)
 
@@ -49,9 +50,9 @@ for o in piezas:
 for t0, t1, f0, f1 in ((T_ENS + 0.25, T_ENS + 1.35, 180, 430), (T_ENS + 1.8, T_ENS + 2.8, 410, 170)):
     tt = np.arange(int((t1 - t0) * SR)) / SR; u = tt / (t1 - t0); f = f0 + (f1 - f0) * (u * u * (3 - 2 * u))
     sierra = 2 * ((np.cumsum(f) / SR) % 1) - 1; sierra = np.convolve(sierra, np.ones(8) / 8, 'same')
-    env = np.sin(np.pi * u) ** 0.6; poner(sierra * env, t0, 0.2, 0.08); poner(sierra * env, t0 + 0.012, -0.3, 0.05)
-    for k in np.arange(t0, t1, 1 / 38): poner(clic(r.uniform(2000, 3000), 0.01), k + r.uniform(0, 0.006), r.uniform(-0.5, 0.5), 0.05 * math.sin(math.pi * (k - t0) / (t1 - t0)))
-    poner(golpe(90), t1 - 0.02, 0.0, 0.35)
+    env = np.sin(np.pi * u) ** 0.6; poner(sierra * env, t0, 0.2, 0.3); poner(sierra * env, t0 + 0.012, -0.3, 0.2)
+    for k in np.arange(t0, t1, 1 / 38): poner(clic(r.uniform(2000, 3000), 0.01), k + r.uniform(0, 0.006), r.uniform(-0.5, 0.5), 0.16 * math.sin(math.pi * (k - t0) / (t1 - t0)))
+    poner(golpe(90), t1 - 0.02, 0.0, 0.8)
 # el LED de la uña: dos tonos
 for k, f in enumerate((1318.5, 1975.5)):
     tt = np.arange(int(0.35 * SR)) / SR; poner(np.sin(2 * np.pi * f * tt) * np.exp(-tt / 0.12) * np.clip(tt / 0.005, 0, 1), T_ENS + 0.05 + k * 0.09, 0.3, 0.12)
