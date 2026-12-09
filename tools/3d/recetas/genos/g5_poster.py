@@ -63,7 +63,7 @@ def material(name, emis=6.0, metal=None, rug=None, piel=False, disolver=False, c
         tc = nodo(nt, 'ShaderNodeTexCoord'); sep = nodo(nt, 'ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Object'], sep.inputs[0])
         nz = nodo(nt, 'ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 0.035; nz.inputs['Detail'].default_value = 6
         nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
-        k = mate(nt, 'ADD', mate(nt, 'DIVIDE', mate(nt, 'ADD', sep.outputs['Z'], 455.0), 70.0), mate(nt, 'MULTIPLY', mate(nt, 'SUBTRACT', nz.outputs['Fac'], 0.5), 1.4))
+        k = mate(nt, 'ADD', mate(nt, 'DIVIDE', mate(nt, 'ADD', sep.outputs['Z'], 660.0), 80.0), mate(nt, 'MULTIPLY', mate(nt, 'SUBTRACT', nz.outputs['Fac'], 0.5), 1.4))
         vis = mate(nt, 'GREATER_THAN', k, 0.5)
         borde = mate(nt, 'MULTIPLY', mate(nt, 'LESS_THAN', k, 0.62), vis)
         e2 = mate(nt, 'ADD', em, mate(nt, 'MULTIPLY', borde, 18.0)); nt.links.new(e2, b.inputs['Emission Strength'])
@@ -77,13 +77,13 @@ def material(name, emis=6.0, metal=None, rug=None, piel=False, disolver=False, c
 
 # ---------------- la Forja ----------------
 PARAM = dict(suelo=(5.0, 0.75, 0.32), cuba=(5.0, 0.85, 0.3), resina=(5.0, 0.0, 0.08), brazos=(5.0, 0.8, 0.38), pilares=(5.0, 0.7, 0.45),
-             merkaba=(4.0, 0.0, 0.3), orbitas=(5.0, 0.0, 0.3))
+             merkaba=(2.5, 0.0, 0.3), orbitas=(4.0, 0.0, 0.3))
 for f in sorted(glob.glob(f'{G4}/*.npz')):
     nm = os.path.basename(f)[:-4]; z = np.load(f)
     if nm in SIN: continue
     V = z['V'].astype(np.float64)
     if nm.startswith('frag_'):                                       # fragmentos en órbita alrededor del pecho
-        i = FJ['fragmentos'].index(nm[5:]); a = 2 * math.pi * i / len(FJ['fragmentos']) + 0.4
+        i = FJ['fragmentos'].index(nm[5:]); a = 2 * math.pi * i / len(FJ['fragmentos']) + 1.15   # ninguno delante del pecho
         R = (1.3, 1.65, 2.2)[i % 3]; c = np.array(FJ['centro']) + np.array([math.cos(a) * R, math.sin(a) * R * 0.9, 0.35 * math.sin(2 * a + i)])
         ang = rng.uniform(0, 2 * math.pi, 3); Rm = np.array(Matrix.Rotation(ang[0], 3, 'X') @ Matrix.Rotation(ang[1], 3, 'Y') @ Matrix.Rotation(ang[2], 3, 'Z'))
         V = V @ Rm.T + c
@@ -92,30 +92,35 @@ for f in sorted(glob.glob(f'{G4}/*.npz')):
     ob.data.materials.append(material('m_' + nm, e, mt, rg, clara=nm in ('merkaba', 'orbitas')))
 
 # ---------------- Genos ----------------
+PIEL = ('cabeza', 'torso', 'brazo_d', 'brazo_i')
 ABRIR = float(env('ABRIR', 0))
 for f in sorted(glob.glob(f'{G2}/*.npz')):
     nm = os.path.basename(f)[:-4]; z = np.load(f); V = z['V'].astype(np.float64).copy()
     if nm.startswith('compuerta') and ABRIR: V[:, 0] += (11 if nm.endswith('_d') else -11) * ABRIR
     ob = mesh_obj('g_' + nm, V, z['T'], {k: z[k] for k in ('C', 'E', 'MT', 'R')})
     ob.scale = (EG,) * 3; ob.location = (0, 0, H0)
-    ob.data.materials.append(material('g_' + nm, 6.0 if nm not in ('cabeza', 'torso') else 3.0, piel=nm in ('cabeza', 'torso'), disolver=nm == 'torso'))
+    ob.data.materials.append(material('g_' + nm, 6.0 if nm not in PIEL else 3.0, piel=nm in PIEL, disolver=nm == 'torso'))
 
 # ---------------- polvo de luz: de la cintura a la cuba ----------------
 N = 0 if 'polvo' in SIN else 1700; t = rng.random(N) ** 0.8
-zc = FJ['cuba']['z_resina'] + 0.02 + t * (H0 - 0.45 * EG * 1000 - FJ['cuba']['z_resina'])
+zc = FJ['cuba']['z_resina'] + 0.02 + t * (H0 - 0.62 * EG * 1000 - FJ['cuba']['z_resina'])
 rad = (0.08 + 0.25 * np.sin(np.pi * t) ** 0.5 + 0.3 * t ** 3) * rng.random(N) ** 0.5
 ang = rng.uniform(0, 2 * math.pi, N)
 P = np.c_[np.cos(ang) * rad * 1.25, np.sin(ang) * rad * 0.8, zc]
 extra = 0 if 'polvo' in SIN else 700; te = rng.random(extra)                                   # chispas sueltas alrededor
 P = np.vstack([P, np.c_[rng.normal(0, 0.9, extra), rng.normal(0, 0.9, extra), 0.6 + te * 3.2]])
+DJ = json.load(open(f'{G2}/detalle.json')); pm = np.array(DJ['palma']); un = np.array(DJ['normal_palma'])   # orbe de materia entre las palmas
+oc = np.array([0.0, (pm[1] + 16 * un[1]) * EG, H0 + (pm[2] + 16 * un[2]) * EG + 0.07]); no = 0 if 'polvo' in SIN else 260
+d = rng.normal(0, 1, (no, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); d *= (0.03 + 0.1 * rng.random(no) ** 0.7)[:, None]; d[:, 2] *= 0.55
+P = np.vstack([P, oc + d]); N_ORBE = no
 VV, FF = [], []
 ico = np.array([[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], float)
 fi = np.array([[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2], [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]])
-sz = np.r_[rng.uniform(0.002, 0.006, N), rng.uniform(0.002, 0.005, extra)]
+sz = np.r_[rng.uniform(0.002, 0.006, N), rng.uniform(0.002, 0.005, extra), rng.uniform(0.003, 0.007, N_ORBE)]
 for i, p in enumerate(P):
     FF.append(fi + 6 * i); VV.append(ico * sz[i] + p)
 V = np.vstack(VV) if VV else np.zeros((3, 3)); F = np.vstack(FF) if FF else np.array([[0, 1, 2]]); n = len(V)
-br = np.repeat(np.r_[0.4 + 1.2 * rng.random(N) ** 2, 0.3 + 0.8 * rng.random(extra)], 6)
+br = np.repeat(np.r_[0.4 + 1.2 * rng.random(N) ** 2, 0.3 + 0.8 * rng.random(extra), 1.5 + 2.5 * rng.random(N_ORBE)], 6)
 ob = mesh_obj('polvo', V, F, dict(C=np.tile([0.45, 0.82, 1.0], (n, 1)), E=br))
 ob.data.materials.append(material('polvo', 5.0, 0.0, 0.5))
 

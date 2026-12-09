@@ -63,7 +63,7 @@ for f in sorted(glob.glob(f'{DIR}/*.npz')):
     V = z['V'].copy()
     if nm.startswith('compuerta') and ABRIR: V[:, 0] += (11 if nm.endswith('_d') else -11) * ABRIR
     ob = mesh_obj(nm, V, z['T'], {k: z[k] for k in ('C', 'E', 'MT', 'R')})
-    ob.data.materials.append(material('m_' + nm, piel=nm in ('cabeza', 'torso')))
+    ob.data.materials.append(material('m_' + nm, piel=nm in ('cabeza', 'torso', 'brazo_d', 'brazo_i')))
 
 def area(loc, size, energy, color, tgt=(0, 0, -120)):
     d = bpy.data.lights.new('a', 'AREA'); d.size = size; d.energy = energy; d.color = color
@@ -80,7 +80,7 @@ cd = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cd); S.collection
 S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = SAMP; S.cycles.use_denoising = True
 S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.view_settings.exposure = float(env('EXPO', 0.0))
 S.render.resolution_x = RES; S.render.resolution_y = int(RES * float(env('ASPECTO', 1.0)))
-VIS = {'frente': (0, 4, (0, 0, -170), 50, 1600), 'tres4': (-32, 8, (0, 0, -170), 50, 1600), 'perfil': (-90, 4, (0, -40, -170), 50, 1600),
+VIS = {'frente': (0, 4, (0, 30, -280), 50, 2100), 'tres4': (-32, 8, (0, 30, -280), 50, 2100), 'perfil': (-90, 4, (0, 30, -280), 50, 2100), 'mano': (-25, 30, (150, 270, -545), 70, 650),
        'espalda': (160, 10, (0, 0, -170), 50, 1600), 'cara': (-25, 4, (0, 0, -15), 70, 620), 'caraf': (0, 2, (0, 0, -15), 70, 600),
        'carap': (-90, 2, (0, -40, -15), 70, 620), 'pecho': (-12, 4, (0, 60, -292), 70, 420), 'ojo': (-18, 2, (31.6, 0, 0.8), 90, 170)}
 
