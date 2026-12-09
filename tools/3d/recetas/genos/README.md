@@ -53,6 +53,42 @@ tuyo y se despieza al hacer clic. Requiere el entorno del taller (`tools/3d/setu
 - El calor de las piezas en vuelo saturaba todo en blanco → tibias en vuelo, al rojo sólo al encajar.
 - Cables colgando entre la cámara y Genos tapaban todo → sólo atrás y a los lados; del lado de la cámara, altos.
 
+## El meñique (g12–g14): una pieza a nivel de película
+La vara es la de ILM en Transformers: el Driller de *Dark of the Moon* (≈70.000 piezas, 288 h de render por cuadro),
+Devastator (≈52.000 piezas, 72 h por cuadro en IMAX), Optimus (≈10.000). Lo que hace que esas máquinas se vean reales no
+es la cantidad sino que **cada pieza es una pieza**: tiene función, se monta en un orden, tiene cantos biselados que
+atrapan la luz, su material (pintura con laca, aluminio mecanizado, cromo, bronce, goma, Kapton) y su desgaste. El
+meñique se hizo así, con el proceso de las máscaras M10 → M13: arcilla → crítica → ciclo.
+
+| paso | script | qué hace |
+|---|---|---|
+| modelo | `g12_menique.py m.blend` | ~280 piezas reales en CSG (manifold3d) con bisel por pieza y rig: metacarpo (carcasa octogonal, tren de engranajes que engrana, disipador, motorreductor del tendón en abrazaderas, conector, pasacables, yugo de abducción), tres falanges con placas laterales mecanizadas (bolsillos, rebajes, separadores roscados), articulaciones con perno chavetado, bujes de bronce, arandelas, anillo E, resorte de torsión y encoder (disco ranurado + cabezal), actuadores lineales en MCP y PIP (motor, cuerpo, prensaestopa, vástago cromado, horquilla, pernos con anillo E) apuntados por el rig, amortiguador con resorte en la DIP, tendón en funda Bowden con topes, ojal y anclaje, blindaje en conchas pintadas con avellanados, remaches, rejillas, placa de identificación, cúpulas de nudillo, uña que cierra sobre la pulpa, sensor de 20 taxeles bajo silicona, LED, PCB con QFN, SOT-23, cristal, pasivos 0402 y conector JST, mazo de 6 hilos con precintos, cinta de Kapton que cruza las articulaciones, calcos (G∃NOS, NPX-G05, 0.01%, franjas, marcas de torque). `.json` con el conteo por tipo |
+| cables | `g_cables.py` | cada cable es una ruta de puntos anclados a marcos distintos (base, p1, p2, p3, actuadores); se rehace en cada pose (Catmull-Rom + tubo o cinta plana) |
+| fotos | `MODO=final POSE=8,16,10,0 PISO=-30 g13_menique_render.py m.blend f 64 1440 heroe,radial,pip,yema,palmar,base` | estudio oscuro: HDRI sólo en reflejos, llave fría, recortes azul y ámbar, piso negro brillante, lente macro con profundidad de campo física (1 unidad = 1 mm). `MODO=arcilla|alambre`, `DESPIECE=k` |
+| animación | `g13_menique_render.py m.blend anim/c 24 960 anim` | 8 s: despiece → cada pieza vuelve por su dirección de montaje en orden (estructura, articulaciones, actuadores, electrónica, blindaje, tornillos, calcos), los cables aparecen cuando su recorrido existe → flexión con actuadores y tendón → reposo |
+| video | `g14_menique_video.py m.blend anim/ meñique.mp4` | sonido sintetizado al cuadro (un clic por pieza que encaja, golpes graves en las grandes, servos y engranajes en la flexión, pitido del LED), 1080p, rótulo |
+
+### Ciclos
+1. Arcilla: la mecánica se arma pero no se lee como dedo (base como caja de motor, guardas que salían como alas, punta
+   de cuchilla) → metacarpo octogonal que se angosta, cúpulas elipsoidales con junta de panel contra cada placa.
+2. Cables, tendón, Kapton y calcos; materiales.
+3. La pintura parecía metal pulido y el aluminio hormigón → pintura azul acero oscura con laca, rayas finas, desgaste
+   sólo en los cantos; uña que cierra sobre una pulpa redondeada.
+4. Manchas tipo camuflaje → el desgaste se calculaba en toda la placa (ver lecciones).
+5. Las "ruedas" de la punta eran las placas laterales de P3 asomando → terminan dentro de la pulpa.
+
+### Lecciones
+- El nodo Bevel comparado con la normal real no sirve como máscara de cantos en cáscaras curvas: se activa en toda la
+  superficie. Tampoco el ángulo entre caras: el CSG deja triángulos casi degenerados con normales arbitrarias.
+- Lo exacto: el modificador Bevel asigna su propio índice de material a las caras que crea (`b.material = 1`); al
+  hornear se marca 'canto' **por esquina de cara** (dominio CORNER) y se devuelve todo al material 0. Por vértice, el
+  valor se interpola por triángulos enormes y mancha la placa.
+- Las cáscaras curvas no se disuelven a n-gonos (`dissolve_limit` arma n-gonos no planos que el bisel corta mal):
+  quedan en triángulos, sólo sin degenerados.
+- Las luces de área se esconden de la cámara (`visible_camera = False`) y una luz baja se refleja en el piso brillante.
+- El rig no deforma nada: los marcos giran, los actuadores se apuntan con Damped Track, el resorte del amortiguador se
+  escala con un driver por distancia y los cables se rehacen desde sus anclas.
+
 ## Historia: v1 y v2 (cuerpo de luz y la Forja)
 Genos como ser trascendente: un cuerpo de luz azul con costuras que brillan, una retícula celular bajo la piel, ojos de luz
 sin pupila (el derecho con el hexagrama) y el núcleo del pecho con el hexagrama y, detrás de dos compuertas, la brasa
