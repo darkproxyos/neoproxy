@@ -74,7 +74,7 @@ def cono(X, Y, Z, a, b, r1, r2):
 def unit(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
 
 # ---------------- cabeza y cuello ----------------
-def cabeza(X, Y, Z):
+def cabeza(X, Y, Z, costuras=True):
     f = campo_cara(X, Y, Z)
     f = smax(f, -70 - Y, 6)                                      # la cara es una placa de 70 mm de fondo
     con = (np.sqrt((X / 77.0) ** 2 + ((Z + 31) / 91.0) ** 2) - 1) * 80   # contorno frontal de la cara (elipse en xz)
@@ -99,7 +99,8 @@ def cabeza(X, Y, Z):
         u = (X - s * 31.6) * s                                    # + hacia afuera de la cara
         alm = np.sqrt((u / 13.0) ** 2 + ((Z - 0.8 - 0.05 * u) / (4.6 * (1 - 0.35 * np.clip(u / 13.0, -1, 1) ** 2))) ** 2) - 1
         f = b_cut(f, smax(alm * 8, -12 - Y, 1), 1.2)
-    for d, w, dep, reg in costuras_cabeza(X, Y, Z): f = b_groove(f, d, w, dep, 0.5, reg)
+    if costuras:
+        for d, w, dep, reg in costuras_cabeza(X, Y, Z): f = b_groove(f, d, w, dep, 0.5, reg)
     return f
 
 def costuras_cabeza(X, Y, Z):
@@ -132,6 +133,15 @@ def costuras_torso(X, Y, Z):
 
 def torso(X, Y, Z):
     """musculatura lisa de atleta hasta la cadera; la luz sale por pocas costuras que siguen la anatomía"""
+    f = torso_base(X, Y, Z)
+    for d, w, dep, reg in costuras_torso(X, Y, Z): f = b_groove(f, d, w, dep, 0.8, reg)
+    nuc = np.sqrt(X ** 2 + (Z - NUCLEO[2]) ** 2) - 37                  # alojamiento del núcleo en el esternón
+    f = smax(f, -smax(nuc, NUCLEO[1] - 9 - Y, 0.6), 1.2)
+    f = smax(f, -735 - Z, 4)                                     # corte (la web lo disuelve en luz bastante antes)
+    return f
+
+def torso_base(X, Y, Z):
+    """sólo la anatomía (sin costuras, núcleo ni corte): base del blindaje de g7"""
     f = ell(X, Y, Z, (0, -28, -362), (128, 95, 162))              # caja torácica
     f = smin(f, capsula(X, Y, Z, (0, -48, -205), (0, -32, -330), 55, (1.15, 1, 1)), 30)   # dorsal alta
     f = smin(f, cono(X, Y, Z, (0, -24, -420), (0, -16, -600), 100, 84), 46)              # abdomen que se angosta en la cintura
@@ -148,10 +158,6 @@ def torso(X, Y, Z):
             f = smin(f, ell(X, Y, Z, (s * (118 - 4 * k), 36 - 8 * k, -336 - 30 * k), (12, 14, 11)), 8)
         f = smin(f, ell(X, Y, Z, (s * 92, 8, -535), (30, 56, 66)), 26)           # oblicuos
     f = smax(f, -ell(X, Y, Z, (0, 61, -545), (5, 6, 7)), 3)                     # ombligo
-    for d, w, dep, reg in costuras_torso(X, Y, Z): f = b_groove(f, d, w, dep, 0.8, reg)
-    nuc = np.sqrt(X ** 2 + (Z - NUCLEO[2]) ** 2) - 37                  # alojamiento del núcleo en el esternón
-    f = smax(f, -smax(nuc, NUCLEO[1] - 9 - Y, 0.6), 1.2)
-    f = smax(f, -735 - Z, 4)                                     # corte (la web lo disuelve en luz bastante antes)
     return f
 
 # ---------------- brazo derecho con la mano abierta (el izquierdo es el espejo) ----------------

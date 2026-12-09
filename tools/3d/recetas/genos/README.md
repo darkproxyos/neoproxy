@@ -1,15 +1,69 @@
-# Receta GENOS · la última evolución de un cyborg + su Forja
+# Receta GENOS · el cyborg de miles de piezas + su taller
 
+**v3 (actual, `/proxyverse/genos`, `components/proxyverse/GenosTaller.tsx`).** Genos no es un cuerpo de luz: es la
+última evolución de un cyborg, un cuerpo mecánico hecho de miles de piezas (esqueleto, costillas, vértebras, pistones,
+placas de blindaje con cortes diseñados, tornillos, placas de circuito, cobre, ventiladores, disipadores, mangueras y
+cables), con media cara sintética y media mecánica (ojo lente, mandíbula con servos). Cuelga de los mazos de cables que
+le salen de la espalda y de la nuca hasta un aro en el techo, en un cuarto cerrado: racks con LEDs, pilas de monitores CRT
+con texto, un escritorio con tres pantallas y cables por el piso y el techo. En la web se arma pieza por pieza delante
+tuyo y se despieza al hacer clic. Requiere el entorno del taller (`tools/3d/setup.sh`).
+
+## v3: orden
+| paso | script | qué hace |
+|---|---|---|
+| cuerpo mecánico | `g7_mecanico.py m 1.2 todo` | parte de la anatomía de g1 (`torso_base`, `brazo`, cabeza sin costuras) y la vuelve máquina por capas. Torso: ventanas (núcleo, abdomen, columna, flancos, una herida en el pecho izquierdo) con interior de cavidades, blindaje por placas (cáscara entre la base y el espesor, menos ranuras donde los cortes diseñados valen menos que el hueco; Voronoi parecía escamas de reptil), tornillos por placa, hombreras de anillos, vértebras, costillas, placa de circuito, pistones laterales, ventilador y cobre en la herida, mangueras, disipadores, aro de cintura con 96 cables que cuelgan, 520 detalles chicos. Brazos: el derecho se arma (`bd_`) y el izquierdo se espeja (`bi_`). Cabeza (`cb_`): piel sintética hasta una frontera escalonada, interior oscuro con nervaduras y barras, cráneo blindado, ojo lente, mandíbula con servo y pistones, dientes, cuello mecánico, enchufes en la nuca, oído, engranajes. Cada pieza queda registrada con su centro, su orden de ensamble (0 → 1: estructura, órganos, placas, tornillos) y su número dentro del grupo; `mecanico.json` lleva el conteo y las **anclas**: dónde terminan los cables que el cuarto continúa |
+| prueba | `g8_render.py m r 24 640 frente,tres4,cara,nuca [c2]` | Cycles: placas con anisotropía y rugosidad manchada (uso, grasa), tornillos hexagonales instanciados, piezas de g2 (núcleo, bisel, brasa, compuertas, ojo hexagrama). `EXPLOTA=k` separa las piezas para ver el despiece; `CUARTO=q` carga el cuarto (vistas `afiche`, `aficheH`, `cuarto`, `techo`) con texto procedural en las pantallas y LEDs con fase |
+| cuarto | `g9_cuarto.py q m` | metros, z arriba (Genos ×0,0016, ojos a 2,75 m, techo a 4,6 m): piso de losetas con ranuras, muro de paneles, vigas, aro del techo con su luz; 13 racks con unidades y LEDs (fase de parpadeo por LED); siete pilas de CRT (frente, tubo y pantalla con UV y semilla) que dejan libre lo que queda detrás de Genos visto de frente; escritorio con tres monitores y teclado; cables por el piso desde los racks a Genos; mazos de catenarias en el techo (del lado de la cámara, altos); cortinas de cables que caen atrás y a los lados; los cables de Genos siguen desde sus anclas hasta el aro (`cables_nuca` aparte: en la web la cabeza gira y se rehacen); seis piezas que fabrica (engranaje, tuerca, chip, resorte, lente, placa) |
+| web | `g11_web.py m c2 q web` | formato `NPX3` (abajo); deciman los grupos grandes en Blender y los parte en trozos de piezas enteras con menos de 65 536 vértices: ~2 160 piezas, ~3,9 MB comprimido |
+| afiche | `CUARTO=q ASPECTO=0.625 g8_render.py m fin 96 1600 aficheH c2` | 1600×1000, llave fría, recortes azul y verde (las pantallas), el aro desde arriba |
+
+## NPX3
+`NPX2` (el de Snake: posiciones u16, color sRGB + emisión en alfa × 4, metal/rugosidad, índices u16/u32) más:
+- **flag 32 · piezas**: índice de pieza u16 por vértice + tabla f32 (centro xyz, orden). La web arma un atributo `pc`
+  por vértice y la GPU mueve cada pieza entera: vuela desde afuera girando, encaja al rojo y se enfría; con el despiece se
+  separa del centro de su zona, más lejos cuanto más tarde se arma (las placas quedan afuera, el esqueleto adentro).
+- **flag 64 · UV** u16×2 (pantallas).
+- El tercer byte del bloque metal/rugosidad lleva un escalar libre `X`: fase del LED o semilla de la pantalla.
+- Decimar con colapso conserva el índice de pieza porque cada pieza es un componente suelto: las aristas nunca juntan
+  dos piezas.
+
+## La web (GenosTaller.tsx)
+- Zonas colgadas de pivotes: torso fijo (así los mazos de la espalda siguen enchufados al aro), brazos en el hombro,
+  cabeza en la base del cuello. La cabeza sigue al cursor y los cables de la nuca se rehacen (Bézier + tubo) cuando gira.
+- Ensamble en el sombreador de vértices: `pc.w` es el inicio de cada pieza (orden × 0,8 + azar); al encajar, chispas y un
+  golpe metálico (la CPU recorre la lista de llegadas ordenada). Apuntar se hace contra elipsoides invisibles por zona,
+  no contra medio millón de triángulos; la pieza bajo el cursor se marca entera (distancia a su centro).
+- Clic sobre él: despiece (otro clic lo arma); clic en el vacío: fabrica una pieza con un chorro de chispas desde la
+  palma; clic en una pieza: la desarma; doble clic o mantener apretado: abre el pecho (la brasa del 0.01%). Botones
+  `despiezar` y `rearmar`; teclado: Enter, X, R, Espacio, D.
+- Pantallas: un lienzo de 4×4 baldosas con texto real (estado del ensamble, registro de piezas, osciloscopio, volcado
+  hexadecimal, el hexagrama, barras, frases) que se reescribe unas veces por segundo; el sombreador le suma curvatura,
+  líneas de barrido y parpadeo. LEDs: parpadeo por fase sin costo de CPU.
+- Luz común del cuerpo y del cuarto: llave fría, el aro azul, relleno verde de las pantallas, reflejo de un cuarto falso
+  en el metal y la brasa; haz del aro y polvo suspendido en GPU.
+- Calidad que se adapta: bajo 32 cuadros sube la escala de render y apaga aberración y grano; bajo 22 apaga el polvo y el haz.
+
+## Tercera vuelta (lo que no era Genos)
+- La v2 (cuerpo de luz, merkaba, cuba de resina, Dr. Manhattan) iba más para Metatron. Genos es cyborg: metal, cables,
+  mecánica, electrónica; la referencia de proceso es la máscara M11 (dual contouring nítido, piezas que encajan).
+- Placas por Voronoi → escamas de reptil; cortes diseñados (sagitales, horizontales por costilla, contornos) → blindaje.
+- Rayos que empezaban dentro del cuerpo escondían la placa de circuito, las vértebras y las costillas → marchar desde
+  afuera hacia el punto (`por_rayo`).
+- Media cara: el interior plateado parecía una segunda cara → interior oscuro con nervaduras y barras estructurales.
+- El calor de las piezas en vuelo saturaba todo en blanco → tibias en vuelo, al rojo sólo al encajar.
+- Cables colgando entre la cámara y Genos tapaban todo → sólo atrás y a los lados; del lado de la cámara, altos.
+
+## Historia: v1 y v2 (cuerpo de luz y la Forja)
 Genos como ser trascendente: un cuerpo de luz azul con costuras que brillan, una retícula celular bajo la piel, ojos de luz
 sin pupila (el derecho con el hexagrama) y el núcleo del pecho con el hexagrama y, detrás de dos compuertas, la brasa
-cálida del 0.01%: lo único que no es azul. Flota sobre la cuba de resina de su taller, dentro de una merkaba (el hexagrama
-en 3D), y fabrica materia en el aire; los brazos robóticos duermen porque ya no los necesita. Para el perfil
-`/proxyverse/genos` (`components/proxyverse/GenosForja.tsx`). Requiere el entorno del taller (`tools/3d/setup.sh`).
+cálida del 0.01%: lo único que no es azul. Flotaba sobre la cuba de resina de su taller, dentro de una merkaba. El
+componente de esa versión (`GenosForja.tsx`) y sus datos se reemplazaron por la v3; g1 y g2 siguen siendo la base de la
+v3 (anatomía, núcleo, brasa, compuertas, ojo hexagrama) y g3–g6 quedan como receta de la v2.
 
 La cara parte de la malla canónica de rostro de MediaPipe (Apache 2.0), que ya viene en `node_modules/mind-ar`: se
 subdivide y se vuelve un campo implícito; el resto (cráneo, cuello, torso, piezas, taller) es procedural.
 
-## Orden
+## v1–v2: orden
 | paso | script | qué hace |
 |---|---|---|
 | cuerpo | `g1_cuerpo.py c1 0.8 1.6 0.8` | cara de puntos orientados (media de distancias punto-plano con peso de soporte compacto: sin saltos al cambiar de vecinos) recortada por su contorno frontal, cráneo y occipital, cuello con esternocleidomastoideos, arco superciliar, pómulos planos y mentón esculpidos encima, módulos de oído como discos al ras, ojos abiertos en almendra; torso atlético liso hasta la cadera (pectorales anchos y planos, serratos, oblicuos, abdominales sutiles, cintura que se angosta, pelvis); brazos aparte (giran en el hombro) con la mano abierta, palma arriba: palma ahuecada, cuatro dedos de tres falanges con curva creciente, pulgar que se cierra hacia el índice; pocas costuras que siguen la anatomía (sagital desde la coronilla, trazas de las sienes, lágrimas bajo los ojos, conducto núcleo → axila, deltoides, cadera, esternón, columna, articulaciones del brazo); alojamiento del núcleo en el esternón |
@@ -20,7 +74,7 @@ subdivide y se vuelve un campo implícito; el resto (cráneo, cuello, torso, pie
 | póster | `g5_poster.py c2 forja poster.png 96 1600` | Genos ×2,4 (ojos a 3,1 m) sobre la cuba; la cintura se deshace en luz (ruido + altura, borde que brilla); polvo de luz que cae a la cuba; haz cenital falso; `ABRIR=1` abre el pecho; `CAM`, `MIRA`, `LENTE` |
 | web | `g6_web.py c2 forja web` | formato `NPX2` (el de Snake): Genos en mm con color + emisión (alfa × 4) + metal/rugosidad, decimado en Blender conservando atributos; la Forja en metros; `forja.json` con la escala, la altura, el núcleo y los fragmentos |
 
-## La web (GenosForja.tsx)
+## La web de la v2 (GenosForja.tsx, reemplazada)
 - Piel en un sombreador propio: luz desde adentro + borde, retícula celular 3D (F2 − F1) en mm locales, escaneo donde
   apunta el cursor, onda por la retícula al hacer clic, disolución de la cadera (sólo el torso; la misma fórmula que el
   póster), la luz cálida de la brasa y, en los brazos, un pulso que baja del hombro a la palma al fabricar.
