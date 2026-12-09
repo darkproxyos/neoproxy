@@ -8,7 +8,9 @@ amortiguador con resorte; blindaje dorsal pintado en capas con tornillos avellan
 de goma; placa de circuito con sus componentes; mazo de cables con precintos; cinta flexible de Kapton que cruza las
 articulaciones; yema con sensor táctil de 20 taxeles bajo silicona y un LED de estado en la uña.
 Ejes: el dedo apunta a +y, el dorso a +z, mm. La MCP está en el origen.
-uso: python g12_menique.py SALIDA.blend [ciclo]  → .blend con piezas, materiales, rig, cables y animación + menique.json"""
+uso: python g12_menique.py SALIDA.blend  → .blend con piezas, materiales, rig, cables y calcos + SALIDA.json
+Como módulo (g15, la mano): geometria() arma las piezas una vez, mallas() las hornea (bisel, normales, desgaste) y
+instanciar(prefijo, escala, código) pone un dedo más en la escena compartiendo esas mallas."""
 import sys, os, json, math
 import numpy as np
 import bpy, bmesh
@@ -16,10 +18,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from manifold3d import Manifold, CrossSection, JoinType
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/menique.blend'
-for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 S = bpy.context.scene
-rng = np.random.default_rng(5)
 rad = math.radians
 
 # ---------------- geometría (manifold3d) ----------------
@@ -529,7 +528,52 @@ def construir():
     placa_circuito()
     yema()
 
-construir()
+# ---------------- cables (rutas ancladas a marcos) y piezas que se apoyan en ellas ----------------
+# mazo de 6 hilos por el lado radial: conector trasero → canal superior de la carcasa → lazo sobre la MCP → conector de la PCB
+MAZO = [('base', 0.0, -27.2, 1.4), ('base', 0.8, -24.0, 5.4), ('base', 3.2, -19.0, 6.75), ('base', 5.6, -13.0, 6.6), ('base', 8.0, -8.4, 5.6),
+        ('base', 9.7, -3.2, 4.6), ('p1', 9.5, 2.8, 3.8), ('p1', 8.9, 8.6, 2.0), ('p1', 8.7, 11.4, 0.4), ('p1', 8.5, 12.8, -0.5)]
+# tendón: funda Bowden del tope en la base al tope en P2, cable desnudo hasta el anclaje en P3 (cruza la DIP por abajo)
+FUNDA = [('base', -4.6, -8.6, -7.2), ('base', -6.4, -3.2, -6.4), ('p1', -7.6, 3.0, -4.4), ('p1', -7.6, 18.0, -3.0), ('p1', -7.5, 33.0, -3.0), ('p2', -5.8, 1.5, -2.2), ('p2', -5.7, 9.4, -1.5)]
+CABLES_DEF = []
+def cable_def(nombre, ruta, a, b=None, mat_=None, lados=8, muestras=90, tipo='cable', orden=0.65):
+    CABLES_DEF.append(dict(nombre=nombre, ruta=[list(p) for p in ruta], a=a, b=b if b is not None else a, mat=mat_, lados=lados, muestras=muestras, tipo=tipo, orden=orden))
+def definir_cables():
+    CABLES_DEF.clear()
+    for i, (dx, dz, col_) in enumerate(((-0.34, 0.6, 'cable_rojo'), (0.34, 0.6, 'cable_negro'), (-0.34, 0.0, 'cable_amarillo'), (0.34, 0.0, 'cable_azul'), (-0.34, -0.6, 'cable_blanco'), (0.34, -0.6, 'cable_verde'))):
+        cable_def(f'mazo_hilo_{i}', [[m, x + dx * (0.5 if m == 'base' and y < -20 else 1), y, z + dz * (0.5 if m == 'base' and y < -20 else 1)] for m, x, y, z in MAZO], 0.3, mat_=col_, lados=8, muestras=140)
+    cable_def('act_pip_hilo_r', [['act_pip_c', 1.2, 0.5, 2.4], ['act_pip_c', 1.8, 1.4, 3.8], ['p1', 3.6, 14.2, 0.4], ['p1', 5.6, 16.0, 0.0], ['p1', 6.6, 16.6, -0.3]], 0.17, mat_='cable_rojo', lados=6, muestras=50)
+    cable_def('act_pip_hilo_n', [['act_pip_c', 1.2, -0.5, 2.4], ['act_pip_c', 1.8, -0.9, 3.9], ['p1', 3.6, 14.6, -0.2], ['p1', 5.6, 16.4, -0.6], ['p1', 6.6, 16.9, -0.9]], 0.17, mat_='cable_negro', lados=6, muestras=50)
+    cable_def('act_mcp_hilo_r', [['act_mcp_c', 1.3, 0.5, 2.4], ['act_mcp_c', 1.9, 1.0, 3.4], ['base', 1.9, -16.5, -3.2], ['base', 2.0, -19.5, -2.6]], 0.17, mat_='cable_rojo', lados=6, muestras=40)
+    cable_def('act_mcp_hilo_n', [['act_mcp_c', 1.3, -0.5, 2.4], ['act_mcp_c', 1.9, -1.0, 3.5], ['base', 1.5, -16.8, -2.9], ['base', 1.5, -19.8, -2.5]], 0.17, mat_='cable_negro', lados=6, muestras=40)
+    cable_def('tendon_funda', FUNDA, 0.52, mat_='funda', lados=12, muestras=120, tipo='funda Bowden')
+    cable_def('tendon', [['base', -4.2, -10.2, -7.3]] + [list(p) for p in FUNDA] + [['p2', -5.65, 13.0, -1.6], ['p2', -5.5, 22.4, -2.5], ['p3', -3.9, 2.4, -2.6], ['p3', -3.75, 5.6, -2.4]], 0.16, mat_='cable_acero', lados=8, muestras=220, tipo='tendón')
+    # cinta flexible de Kapton: de la PCB al dorso, bajo el blindaje, cruzando PIP y DIP hasta la yema
+    cable_def('kapton', [['p1', 7.1, 23.4, 1.3], ['p1', 6.2, 24.8, 3.6], ['p1', 3.0, 26.6, 5.1], ['p1', 0.0, 29.0, 5.3], ['p1', 0.0, 34.6, 5.5],
+                         ['p2', 0.0, -0.6, 5.7], ['p2', 0.0, 4.6, 4.95], ['p2', 0.0, 20.5, 4.5], ['p3', 0.0, -0.4, 4.45], ['p3', 0.0, 4.8, 3.75], ['p3', 0.0, 9.6, 3.25]],
+              0.95, 0.055, mat_='kapton', lados=10, muestras=160, tipo='cinta flexible')
+
+def sobre_ruta(ruta, marco, y):
+    pts = np.array([(x, yy, z) for m, x, yy, z in ruta if m == marco]); i = int(np.argmin(abs(pts[:, 1] - y)))
+    j = min(i + 1, len(pts) - 1); k = max(i - 1, 0); return pts[i], (pts[j] - pts[k]) / (np.linalg.norm(pts[j] - pts[k]) + 1e-9)
+def extras():
+    """precintos del mazo, topes de la funda, ojal guía y anclaje del tendón"""
+    for i, (m, y) in enumerate((('base', -19.0), ('base', -12.6), ('p1', 8.6))):
+        p, t = sobre_ruta(MAZO, m, y); r = 1.05
+        banda = torno([(r, -0.45), (r + 0.25, -0.45), (r + 0.25, 0.45), (r, 0.45)], 32); cab = caja((-0.7, r - 0.1, -0.7), (0.7, r + 1.0, 0.7))
+        pieza(f'mazo_precinto_{i}', 'precinto', orientar(banda + cab, p, t, ref=(0, 0, 1)), 'plastico_negro', m, bisel=0.05, montaje=(0, 0, 6), orden=0.98)
+    for i, (m, y) in enumerate((('base', -8.6), ('p2', 9.4))):
+        p, t = sobre_ruta(FUNDA, m, y)
+        tope = torno([(0.0, -0.6), (0.95, -0.6), (0.95, 0.2), (0.7, 0.6), (0.0, 0.6)], 6) - Manifold.cylinder(3, 0.25, 0.25, 12).translate((0, 0, -1.5))
+        pieza(f'funda_tope_{i}', 'tope de funda', orientar(tope, p, t), 'bronce', m, bisel=0.04, montaje=(0, 0, -6), orden=0.66)
+    oj = torno([(0.3, -0.5), (0.75, -0.5), (0.75, 0.5), (0.3, 0.5)], 24)
+    pieza('tendon_ojal', 'ojal guía', orientar(oj, (-5.5, 22.4, -2.5), (0, 1, 0)) + caja((-5.2, 21.6, -2.6), (-4.9, 23.2, -1.2)), 'acero', 'p2', bisel=0.04, montaje=(-6, 0, 0), orden=0.64)
+    pieza('tendon_anclaje', 'tornillo allen M1', orientar(tornillo_allen(1.0, 2.0, (1.7, 0.9)), (-3.4, 5.6, -2.4), (-1, 0, 0)), 'tornillo', 'p3', bisel=0.03, montaje=(-6, 0, 0), orden=0.95, giro=3)
+    pieza('tendon_anclaje_arandela', 'arandela', orientar(arandela(1.1, 2.6, 0.25), (-3.4, 5.6, -2.4), (-1, 0, 0)), 'acero', 'p3', bisel=0.0, montaje=(-6, 0, 0), orden=0.94)
+
+def geometria():
+    """todas las piezas de un dedo en coordenadas de sus marcos (se arma una vez y se instancia)"""
+    PIEZAS.clear(); BLINDAJE.clear(); construir(); extras(); definir_cables()
+    return PIEZAS
 
 # ---------------- a Blender ----------------
 MAT = {}
@@ -560,83 +604,49 @@ def tubo_malla(P, r, n):
     F = np.vstack([F, [[c0, idx[0, (j + 1) % n], idx[0, j]] for j in range(n)], [[c1, idx[-1, j], idx[-1, (j + 1) % n]] for j in range(n)]])
     return V, F
 
-def a_blender(p, coleccion):
-    if isinstance(p['M'], tuple):
-        V, F = tubo_malla(p['M'][1], p['M'][2], p['M'][3]); me = mesh_de(p['nombre'], V, F); plano = False
-    else:
-        mm = p['M'].to_mesh(); V = np.asarray(mm.vert_properties)[:, :3]; F = np.asarray(mm.tri_verts)
-        if len(F) == 0: print('  vacía:', p['nombre']); return None
-        me = mesh_de(p['nombre'], V, F); plano = True
-    bm = bmesh.new(); bm.from_mesh(me)
-    if plano:
-        bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges)
-        if not p['mat'].startswith('pintura'):                                # las cáscaras curvas quedan en triángulos
-            bmesh.ops.dissolve_limit(bm, angle_limit=rad(0.6), verts=bm.verts, edges=bm.edges, delimit=set())
-    for e in bm.edges:
-        e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0) > rad(32))
-    for f in bm.faces: f.smooth = True
-    bm.to_mesh(me); bm.free()
-    ob = bpy.data.objects.new(p['nombre'], me); coleccion.objects.link(ob)
-    ob.data.materials.append(mat(p['mat']))
-    pintada = p['mat'].startswith('pintura')
-    if pintada: ob.data.materials.append(mat(p['mat']))                   # 2º hueco: marca las caras del bisel (desgaste)
-    if p['bisel'] > 0:
-        b = ob.modifiers.new('bisel', 'BEVEL'); b.width = p['bisel']; b.segments = p['seg']; b.limit_method = 'ANGLE'; b.angle_limit = rad(32)
-        b.harden_normals = True; b.use_clamp_overlap = True; b.miter_outer = 'MITER_ARC'; b.profile = 0.6
-        if pintada: b.material = 1
-    w = ob.modifiers.new('normales', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60
-    ob['tipo'] = p['tipo']; ob['material'] = p['mat']; ob['orden'] = p['orden']; ob['giro'] = p['giro']
-    if p['montaje'] is not None: ob['montaje'] = p['montaje']
-    return ob
-
-col = bpy.data.collections.new('menique'); S.collection.children.link(col)
-# marcos (vacíos): base → yugo (abducción, z) → p1 (MCP) → p2 (PIP) → p3 (DIP); actuadores
-def vacio(nombre, padre=None, loc=(0, 0, 0)):
-    e = bpy.data.objects.new(nombre, None); e.empty_display_size = 2; col.objects.link(e)
-    if padre: e.parent = MARCOS[padre]
-    e.location = loc; MARCOS[nombre] = e; return e
-vacio('base'); vacio('yugo', 'base', (0, -6.0, 0)); vacio('p1', 'yugo', (0, 6.0, 0)); vacio('p2', 'p1', (0, L1, 0)); vacio('p3', 'p2', (0, L2, 0))
-# los marcos guardan la pose; las piezas se definen en coordenadas del marco, así que el yugo corre su origen
-for nom, a in ACT.items():
-    m0, (y0, z0) = a['ancla']; m1, (y1, z1) = a['mani']
-    vacio(f'act_{nom}_ancla', m0, (0, y0 - (-6.0 if m0 == 'yugo' else 0), z0)); vacio(f'act_{nom}_mani', m1, (0, y1, z1))
-    vacio(f'act_{nom}_c', f'act_{nom}_ancla'); vacio(f'act_{nom}_v', f'act_{nom}_mani')
-m0, (y0, z0) = AMORT['ancla']; m1, (y1, z1) = AMORT['mani']
-vacio('amort_ancla', m0, (0, y0, z0)); vacio('amort_mani', m1, (0, y1, z1)); vacio('amort_c', 'amort_ancla'); vacio('amort_v', 'amort_mani'); vacio('amort_r', 'amort_ancla')
-for nom in list(ACT) + ['amort']:
-    c = MARCOS[f'{nom}_c' if nom == 'amort' else f'act_{nom}_c']; v = MARCOS[f'{nom}_v' if nom == 'amort' else f'act_{nom}_v']
-    ancla = MARCOS[f'{nom}_ancla' if nom == 'amort' else f'act_{nom}_ancla']; mani = MARCOS[f'{nom}_mani' if nom == 'amort' else f'act_{nom}_mani']
-    k = c.constraints.new('DAMPED_TRACK'); k.target = mani; k.track_axis = 'TRACK_Z'
-    k = v.constraints.new('DAMPED_TRACK'); k.target = ancla; k.track_axis = 'TRACK_Z'
-r_ = MARCOS['amort_r']; k = r_.constraints.new('DAMPED_TRACK'); k.target = MARCOS['amort_mani']; k.track_axis = 'TRACK_Z'
-
-objs = []
-for p in PIEZAS:
-    ob = a_blender(p, col)
-    if ob is None: continue
-    marco = p['marco']
-    ob.parent = MARCOS[marco]
-    if marco == 'yugo': ob.location = (0, 6.0, 0)       # el yugo está definido en coordenadas de la base
-    if marco in ('p2', 'p3', 'p1') or marco.startswith(('act_', 'amort_')): ob.location = (0, 0, 0)
-    objs.append(ob)
-# las piezas del yugo se definieron en coords de base: compensar el origen del marco
-# el resorte del amortiguador se estira entre los ojos
-print('piezas:', len(objs))
-
-# pose de reposo natural
-def pose(mcp=10, pip=22, dip=14, abd=0):
-    MARCOS['yugo'].rotation_euler = (0, 0, rad(abd))
-    MARCOS['p1'].rotation_euler = (rad(-mcp), 0, 0); MARCOS['p2'].rotation_euler = (rad(-pip), 0, 0); MARCOS['p3'].rotation_euler = (rad(-dip), 0, 0)
-pose()
-
-# el resorte del amortiguador: arranca en el asiento del cuerpo y se escala con la distancia entre ojos
-ob = bpy.data.objects.get('amort_resorte')
-if ob:
-    ob.location = (0, 0, 2.4)
-    fc = ob.driver_add('scale', 2); dr = fc.driver; dr.type = 'SCRIPTED'
-    v = dr.variables.new(); v.name = 'd'; v.type = 'LOC_DIFF'
-    v.targets[0].id = MARCOS['amort_ancla']; v.targets[1].id = MARCOS['amort_mani']
-    dr.expression = f'(d - 5.0) / {RESORTE_L}'
+MALLAS = {}
+def mallas(piezas=None):
+    """cada pieza a una malla de Blender con el bisel y las normales aplicados (horneados una vez, compartidos por
+    todas las instancias); en las pintadas, 'canto' por esquina de cara = las caras que creó el bisel"""
+    tmp = []
+    for p in (piezas if piezas is not None else PIEZAS):
+        if p['nombre'] in MALLAS: continue
+        if isinstance(p['M'], tuple):
+            V, F = tubo_malla(p['M'][1], p['M'][2], p['M'][3]); me = mesh_de(p['nombre'], V, F); plano = False
+        else:
+            mm = p['M'].to_mesh(); V = np.asarray(mm.vert_properties)[:, :3]; F = np.asarray(mm.tri_verts)
+            if len(F) == 0: print('  vacía:', p['nombre']); continue
+            me = mesh_de(p['nombre'], V, F); plano = True
+        bm = bmesh.new(); bm.from_mesh(me)
+        if plano:
+            bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges)
+            if not p['mat'].startswith('pintura'):                            # las cáscaras curvas quedan en triángulos
+                bmesh.ops.dissolve_limit(bm, angle_limit=rad(0.6), verts=bm.verts, edges=bm.edges, delimit=set())
+        for e in bm.edges: e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0) > rad(32))
+        for f in bm.faces: f.smooth = True
+        bm.to_mesh(me); bm.free()
+        ob = bpy.data.objects.new('_h_' + p['nombre'], me); S.collection.objects.link(ob)
+        me.materials.append(mat(p['mat'])); pintada = p['mat'].startswith('pintura')
+        if pintada: me.materials.append(mat(p['mat']))                      # 2º hueco: marca las caras del bisel
+        if p['bisel'] > 0:
+            b = ob.modifiers.new('bisel', 'BEVEL'); b.width = p['bisel']; b.segments = p['seg']; b.limit_method = 'ANGLE'; b.angle_limit = rad(32)
+            b.harden_normals = True; b.use_clamp_overlap = True; b.miter_outer = 'MITER_ARC'; b.profile = 0.6
+            if pintada: b.material = 1
+        w = ob.modifiers.new('normales', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 60
+        tmp.append((p, ob))
+    dg = bpy.context.evaluated_depsgraph_get()
+    for p, ob in tmp:
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+        if p['mat'].startswith('pintura'):
+            mi = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi)
+            tot = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get('loop_total', tot)
+            c = np.repeat((mi == 1).astype(np.float32), tot)
+            me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), np.int32)); me.materials.pop(index=1)
+            at = me.attributes.new('canto', 'FLOAT', 'CORNER'); at.data.foreach_set('value', c)
+        MALLAS[p['nombre']] = me
+    for p, ob in tmp:
+        vieja = ob.data; bpy.data.objects.remove(ob); bpy.data.meshes.remove(vieja)
+    for p, ob in tmp: MALLAS[p['nombre']].name = p['nombre']
 
 def materiales():
     def nodos(m):
@@ -736,19 +746,6 @@ def materiales():
         nt.links.new(des.outputs[0], b.inputs['Metallic'])
         cw = nuevo(nt, 'ShaderNodeMath', operation='SUBTRACT'); cw.inputs[0].default_value = 0.35; nt.links.new(des.outputs[0], cw.inputs[1]); cw.use_clamp = True
         nt.links.new(cw.outputs[0], b.inputs['Coat Weight'])
-materiales()
-def hornear_cantos():
-    """en las piezas pintadas: aplica bisel y normales, y guarda 'canto' (1 en los segmentos del bisel, 0 en las caras)"""
-    dg = bpy.context.evaluated_depsgraph_get()
-    for ob in [o for o in bpy.data.objects if o.type == 'MESH' and o.get('material', '').startswith('pintura')]:
-        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
-        ob.modifiers.clear(); vieja = ob.data; ob.data = me; bpy.data.meshes.remove(vieja)
-        # 'canto' por esquina de cara: 1 en las caras que creó el bisel, 0 en las demás (sin interpolar hacia las caras grandes)
-        mi = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi)
-        tot = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get('loop_total', tot)
-        c = np.repeat((mi == 1).astype(np.float32), tot)
-        me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), np.int32)); me.materials.pop(index=1)
-        at = me.attributes.new('canto', 'FLOAT', 'CORNER'); at.data.foreach_set('value', c)
 def materiales_cables():
 
     def lin(c): return tuple(float(x) for x in c) + (1.0,)
@@ -777,69 +774,12 @@ def materiales_cables():
     m3 = nt.nodes.new('ShaderNodeMath'); m3.operation = 'MULTIPLY'; m3.inputs[1].default_value = 2 * math.pi / 0.35; nt.links.new(tot.outputs[0], m3.inputs[0])
     sn = nt.nodes.new('ShaderNodeMath'); sn.operation = 'SINE'; nt.links.new(m3.outputs[0], sn.inputs[0])
     bu = nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.4; bu.inputs['Distance'].default_value = 0.03; nt.links.new(sn.outputs[0], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], b.inputs['Normal'])
-materiales_cables()
-
-# ---------------- cables que siguen al rig ----------------
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import g_cables
-CABLES = []
-def cable_obj(nombre, ruta, a, b=None, mat_=None, lados=8, muestras=90, tipo='cable', orden=0.65):
-    me = bpy.data.meshes.new(nombre); ob = bpy.data.objects.new(nombre, me); col.objects.link(ob)
-    ob['ruta'] = json.dumps(ruta); ob['seccion'] = [a, b if b is not None else a]; ob['lados'] = lados; ob['muestras'] = muestras
-    ob['tipo'] = tipo; ob['orden'] = orden; ob.data.materials.append(mat(mat_)); CABLES.append(ob); return ob
-# mazo de 6 hilos por el lado radial: conector trasero → canal superior de la carcasa → lazo sobre la MCP → conector de la PCB
-MAZO = [('base', 0.0, -27.2, 1.4), ('base', 0.8, -24.0, 5.4), ('base', 3.2, -19.0, 6.75), ('base', 5.6, -13.0, 6.6), ('base', 8.0, -8.4, 5.6),
-        ('base', 9.7, -3.2, 4.6), ('p1', 9.5, 2.8, 3.8), ('p1', 8.9, 8.6, 2.0), ('p1', 8.7, 11.4, 0.4), ('p1', 8.5, 12.8, -0.5)]
-for i, (dx, dz, col_) in enumerate(((-0.34, 0.6, 'cable_rojo'), (0.34, 0.6, 'cable_negro'), (-0.34, 0.0, 'cable_amarillo'), (0.34, 0.0, 'cable_azul'), (-0.34, -0.6, 'cable_blanco'), (0.34, -0.6, 'cable_verde'))):
-    cable_obj(f'mazo_hilo_{i}', [[m, x + dx * (0.5 if m == 'base' and y < -20 else 1), y, z + dz * (0.5 if m == 'base' and y < -20 else 1)] for m, x, y, z in MAZO], 0.3, mat_=col_, lados=8, muestras=140)
-# alimentación de los actuadores
-cable_obj('act_pip_hilo_r', [['act_pip_c', 1.2, 0.5, 2.4], ['act_pip_c', 1.8, 1.4, 3.8], ['p1', 3.6, 14.2, 0.4], ['p1', 5.6, 16.0, 0.0], ['p1', 6.6, 16.6, -0.3]], 0.17, mat_='cable_rojo', lados=6, muestras=50)
-cable_obj('act_pip_hilo_n', [['act_pip_c', 1.2, -0.5, 2.4], ['act_pip_c', 1.8, -0.9, 3.9], ['p1', 3.6, 14.6, -0.2], ['p1', 5.6, 16.4, -0.6], ['p1', 6.6, 16.9, -0.9]], 0.17, mat_='cable_negro', lados=6, muestras=50)
-cable_obj('act_mcp_hilo_r', [['act_mcp_c', 1.3, 0.5, 2.4], ['act_mcp_c', 1.9, 1.0, 3.4], ['base', 1.9, -16.5, -3.2], ['base', 2.0, -19.5, -2.6]], 0.17, mat_='cable_rojo', lados=6, muestras=40)
-cable_obj('act_mcp_hilo_n', [['act_mcp_c', 1.3, -0.5, 2.4], ['act_mcp_c', 1.9, -1.0, 3.5], ['base', 1.5, -16.8, -2.9], ['base', 1.5, -19.8, -2.5]], 0.17, mat_='cable_negro', lados=6, muestras=40)
-# tendón: funda Bowden del tope en la base al tope en P2, cable desnudo hasta el anclaje en P3 (cruza la DIP por abajo)
-FUNDA = [('base', -4.6, -8.6, -7.2), ('base', -6.4, -3.2, -6.4), ('p1', -7.6, 3.0, -4.4), ('p1', -7.6, 18.0, -3.0), ('p1', -7.5, 33.0, -3.0), ('p2', -5.8, 1.5, -2.2), ('p2', -5.7, 9.4, -1.5)]
-cable_obj('tendon_funda', [list(p) for p in FUNDA], 0.52, mat_='funda', lados=12, muestras=120, tipo='funda Bowden')
-cable_obj('tendon', [['base', -4.2, -10.2, -7.3]] + [list(p) for p in FUNDA] + [['p2', -5.65, 13.0, -1.6], ['p2', -5.5, 22.4, -2.5], ['p3', -3.9, 2.4, -2.6], ['p3', -3.75, 5.6, -2.4]], 0.16, mat_='cable_acero', lados=8, muestras=220, tipo='tendón')
-# cinta flexible de Kapton: de la PCB al dorso, bajo el blindaje, cruzando PIP y DIP hasta la yema
-cable_obj('kapton', [['p1', 7.1, 23.4, 1.3], ['p1', 6.2, 24.8, 3.6], ['p1', 3.0, 26.6, 5.1], ['p1', 0.0, 29.0, 5.3], ['p1', 0.0, 34.6, 5.5],
-                     ['p2', 0.0, -0.6, 5.7], ['p2', 0.0, 4.6, 4.95], ['p2', 0.0, 20.5, 4.5], ['p3', 0.0, -0.4, 4.45], ['p3', 0.0, 4.8, 3.75], ['p3', 0.0, 9.6, 3.25]],
-          0.95, 0.055, mat_='kapton', lados=10, muestras=160, tipo='cinta flexible')
-for ob in CABLES: ob['ref'] = [0, 0, 1]
-g_cables.rehacer_todos(S, MARCOS)
-for ob in CABLES: g_cables.rehacer(ob, MARCOS, primera=True)
-
-# precintos del mazo y topes de la funda (piezas fijas a su marco, puestas sobre la ruta)
-def sobre_ruta(ruta, marco, y):
-    pts = np.array([(x, yy, z) for m, x, yy, z in ruta if m == marco]); i = int(np.argmin(abs(pts[:, 1] - y)))
-    j = min(i + 1, len(pts) - 1); k = max(i - 1, 0); return pts[i], (pts[j] - pts[k]) / (np.linalg.norm(pts[j] - pts[k]) + 1e-9)
-def precinto(nombre, marco, p, t, r):
-    banda = torno([(r, -0.45), (r + 0.25, -0.45), (r + 0.25, 0.45), (r, 0.45)], 32)
-    cab = caja((-0.7, r - 0.1, -0.7), (0.7, r + 1.0, 0.7))
-    M = orientar(banda + cab, p, t, ref=(0, 0, 1))
-    PIEZAS.append(dict(nombre=nombre, tipo='precinto', M=M, mat='plastico_negro', marco=marco, bisel=0.05, seg=2, montaje=[0, 0, 6], orden=0.98, giro=0))
-    ob = a_blender(PIEZAS[-1], col); ob.parent = MARCOS[marco]; return ob
-for i, (m, y) in enumerate((('base', -19.0), ('base', -12.6), ('p1', 8.6))):
-    p, t = sobre_ruta(MAZO, m, y); precinto(f'mazo_precinto_{i}', m, p, t, 1.05)
-for i, (m, y) in enumerate((('base', -8.6), ('p2', 9.4))):
-    p, t = sobre_ruta(FUNDA, m, y)
-    tope = torno([(0.0, -0.6), (0.95, -0.6), (0.95, 0.2), (0.7, 0.6), (0.0, 0.6)], 6) - Manifold.cylinder(3, 0.25, 0.25, 12).translate((0, 0, -1.5))
-    PIEZAS.append(dict(nombre=f'funda_tope_{i}', tipo='tope de funda', M=orientar(tope, p, t), mat='bronce', marco=m, bisel=0.04, seg=2, montaje=[0, 0, -6], orden=0.66, giro=0))
-    ob = a_blender(PIEZAS[-1], col); ob.parent = MARCOS[m]
-# ojal guía del tendón en P2 y anclaje en P3 (tornillo con arandela que pisa el cable)
-for nombre, marco, pt, eje in (('tendon_ojal', 'p2', (-5.5, 22.4, -2.5), (0, 1, 0)), ):
-    oj = torno([(0.3, -0.5), (0.75, -0.5), (0.75, 0.5), (0.3, 0.5)], 24)
-    br = caja((-5.2, 21.6, -2.6), (-4.9, 23.2, -1.2))
-    PIEZAS.append(dict(nombre=nombre, tipo='ojal guía', M=orientar(oj, pt, eje) + br, mat='acero', marco=marco, bisel=0.04, seg=2, montaje=[-6, 0, 0], orden=0.64, giro=0))
-    ob = a_blender(PIEZAS[-1], col); ob.parent = MARCOS[marco]
-PIEZAS.append(dict(nombre='tendon_anclaje', tipo='tornillo allen M1', M=orientar(tornillo_allen(1.0, 2.0, (1.7, 0.9)), (-3.4, 5.6, -2.4), (-1, 0, 0)), mat='tornillo', marco='p3', bisel=0.03, seg=2, montaje=[-6, 0, 0], orden=0.95, giro=3))
-ob = a_blender(PIEZAS[-1], col); ob.parent = MARCOS['p3']
-PIEZAS.append(dict(nombre='tendon_anclaje_arandela', tipo='arandela', M=orientar(arandela(1.1, 2.6, 0.25), (-3.4, 5.6, -2.4), (-1, 0, 0)), mat='acero', marco='p3', bisel=0.0, seg=2, montaje=[-6, 0, 0], orden=0.94, giro=0))
-ob = a_blender(PIEZAS[-1], col); ob.parent = MARCOS['p3']
 
 # ---------------- calcos pintados sobre el blindaje (texto, franjas, marcas de torque) ----------------
-FUENTE = bpy.data.fonts.load(os.path.join(bpy.utils.system_resource('DATAFILES'), 'fonts', 'DejaVuSansMono.woff2'))
+FUENTE = None
 def texto_2d(txt, alto, negrita=False):
+    global FUENTE
+    if FUENTE is None: FUENTE = bpy.data.fonts.load(os.path.join(bpy.utils.system_resource('DATAFILES'), 'fonts', 'DejaVuSansMono.woff2'))
     cu = bpy.data.curves.new('t', 'FONT'); cu.body = txt; cu.font = FUENTE; cu.size = alto; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
     cu.offset_x = 0; cu.resolution_u = 4; cu.fill_mode = 'BOTH'
     if negrita: cu.offset = 0.04 * alto
@@ -860,38 +800,109 @@ def subdividir(V, F, veces):
             ab, bc, ca = medio(a, b), medio(b, c), medio(c, a); NF += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
         V, F = np.array(V), np.array(NF)
     return V, F
-def calco(nombre, V2, F, concha_c, x0, y0, ang, marco, mat_, alto=0.012):
-    """pega una figura 2D (s, t) sobre la cáscara: s a lo largo del ángulo 'ang' (grados desde +x)"""
-    a = rad(ang); X = x0 + V2[:, 0] * math.cos(a) - V2[:, 1] * math.sin(a); Y = y0 + V2[:, 0] * math.sin(a) + V2[:, 1] * math.cos(a)
-    P = np.array([superficie(concha_c, x, y)[0] + superficie(concha_c, x, y)[1] * alto for x, y in zip(X, Y)])
-    me = mesh_de(nombre, P, F); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool))
-    ob = bpy.data.objects.new(nombre, me); col.objects.link(ob); ob.parent = MARCOS[marco]; ob.data.materials.append(mat(mat_))
-    ob['tipo'] = 'calco'; ob['orden'] = 0.99; ob['montaje'] = [0, 0, 5]; return ob
 def rect2d(w, h, c=(0, 0)):
     V = np.array([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]) + c; return V, np.array([(0, 1, 2), (0, 2, 3)])
-nc = 0
-V, F = texto_2d('G∃NOS', 2.1, True); V, F = subdividir(V, F, 2); calco('calco_nombre', V, F, BLINDAJE['p1_id'], -0.5, 15.9, 90, 'p1', 'calco_oscuro')
-V, F = texto_2d('NPX-G05  L5', 0.62); V, F = subdividir(V, F, 1); calco('calco_codigo', V, F, BLINDAJE['p1_id'], 1.9, 15.6, 90, 'p1', 'calco_oscuro')
-V, F = texto_2d('0.01%', 0.8, True); V, F = subdividir(V, F, 3); calco('calco_001', V, F, BLINDAJE['p3_una'], 0.0, 14.6, 90, 'p3', 'calco_blanco')
-V, F = texto_2d('MCP 2.4Nm', 0.55); V, F = subdividir(V, F, 2); calco('calco_par', V, F, BLINDAJE['p1'], 5.1, 22.0, 90, 'p1', 'calco_blanco')
-V, F = texto_2d('DIP', 0.7, True); V, F = subdividir(V, F, 2); calco('calco_dip', V, F, BLINDAJE['p2'], -3.4, 11.0, 90, 'p2', 'calco_blanco')
-# franjas de peligro en la placa de P2, antes de la junta
-for i in range(7):
-    q = np.array([(-0.32, -0.9), (0.32, -0.9), (0.32 + 0.6, 0.9), (-0.32 + 0.6, 0.9)]) + (i * 1.15 - 3.6, 0)
-    V, F = subdividir(q, np.array([(0, 1, 2), (0, 2, 3)]), 3); calco(f'calco_franja_{i}', V, F, BLINDAJE['p2'], 0.0, 13.9, 0, 'p2', 'calco_amarillo')
-# marcas de torque: raya naranja que cruza cada tornillo del blindaje y sigue sobre la placa
-for k, puntos in (('p1', ((-5.0, 6.8), (5.0, 6.8), (-4.8, 32.0), (4.8, 32.0))), ('p2', ((-4.0, 6.0), (4.0, 6.0), (-3.8, 19.4), (3.8, 19.4))), ('p3', ((-3.4, 5.2), (3.4, 5.2)))):
-    for j, (x, y) in enumerate(puntos):
-        V, F = rect2d(2.6, 0.2, (0.4, 0)); V, F = subdividir(V, F, 3)
-        calco(f'{k}_torque_{j}', V, F, BLINDAJE[k], x, y, 90 + 25 * (1 if x > 0 else -1), k, 'calco_naranja', alto=0.09)
+def malla_calco(clave, V2, F, concha_c, x0, y0, ang, alto=0.012):
+    """figura 2D (s, t) pegada sobre la cáscara (s a lo largo del ángulo 'ang', grados desde +x), en coords del marco"""
+    if clave in MALLAS: return MALLAS[clave]
+    a = rad(ang); X = x0 + V2[:, 0] * math.cos(a) - V2[:, 1] * math.sin(a); Y = y0 + V2[:, 0] * math.sin(a) + V2[:, 1] * math.cos(a)
+    P = np.array([superficie(concha_c, x, y)[0] + superficie(concha_c, x, y)[1] * alto for x, y in zip(X, Y)])
+    me = mesh_de(clave, P, F); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); MALLAS[clave] = me; return me
+def calcos(codigo):
+    """(nombre, malla, marco, material) de todos los calcos de un dedo; sólo el código cambia de dedo a dedo"""
+    out = []
+    def c(nombre, txt, alto, neg, sub, conc, x0, y0, ang, marco, mat_, clave=None):
+        clave = clave or nombre; V = F = None
+        if clave not in MALLAS: V, F = texto_2d(txt, alto, neg); V, F = subdividir(V, F, sub)
+        out.append((nombre, malla_calco(clave, V, F, BLINDAJE[conc], x0, y0, ang), marco, mat_))
+    c('calco_nombre', 'G∃NOS', 2.1, True, 2, 'p1_id', -0.5, 15.9, 90, 'p1', 'calco_oscuro')
+    c('calco_codigo', codigo, 0.62, False, 1, 'p1_id', 1.9, 15.6, 90, 'p1', 'calco_oscuro', clave='calco_codigo_' + codigo)
+    c('calco_001', '0.01%', 0.8, True, 3, 'p3_una', 0.0, 14.6, 90, 'p3', 'calco_blanco')
+    c('calco_par', 'MCP 2.4Nm', 0.55, False, 2, 'p1', 5.1, 22.0, 90, 'p1', 'calco_blanco')
+    c('calco_dip', 'DIP', 0.7, True, 2, 'p2', -3.4, 11.0, 90, 'p2', 'calco_blanco')
+    for i in range(7):                                                        # franjas de peligro en P2
+        q = np.array([(-0.32, -0.9), (0.32, -0.9), (0.32 + 0.6, 0.9), (-0.32 + 0.6, 0.9)]) + (i * 1.15 - 3.6, 0)
+        V, F = subdividir(q, np.array([(0, 1, 2), (0, 2, 3)]), 3); out.append((f'calco_franja_{i}', malla_calco(f'calco_franja_{i}', V, F, BLINDAJE['p2'], 0.0, 13.9, 0), 'p2', 'calco_amarillo'))
+    for k, puntos in (('p1', ((-5.0, 6.8), (5.0, 6.8), (-4.8, 32.0), (4.8, 32.0))), ('p2', ((-4.0, 6.0), (4.0, 6.0), (-3.8, 19.4), (3.8, 19.4))), ('p3', ((-3.4, 5.2), (3.4, 5.2)))):
+        for j, (x, y) in enumerate(puntos):                                    # marcas de torque sobre cada tornillo
+            V, F = rect2d(2.6, 0.2, (0.4, 0)); V, F = subdividir(V, F, 3)
+            out.append((f'{k}_torque_{j}', malla_calco(f'{k}_torque_{j}', V, F, BLINDAJE[k], x, y, 90 + 25 * (1 if x > 0 else -1), alto=0.09), k, 'calco_naranja'))
+    return out
 
-resumen = {}
-for p in PIEZAS: resumen[p['tipo']] = resumen.get(p['tipo'], 0) + 1
-for ob in CABLES: resumen[ob['tipo']] = resumen.get(ob['tipo'], 0) + 1
-calcos = len([o for o in bpy.data.objects if o.get('tipo') == 'calco'])
-json.dump(dict(piezas=sum(resumen.values()), calcos=calcos, por_tipo=dict(sorted(resumen.items(), key=lambda x: -x[1])), largo_mm=L1 + L2 + L3 + 28,
-               falanges=dict(p1=L1, p2=L2, p3=L3), pernos=PIN, actuadores={k: dict(cuerpo=v['cuerpo'], vastago=v['vastago']) for k, v in ACT.items()}),
-          open(os.path.splitext(OUT)[0] + '.json', 'w'), indent=1, ensure_ascii=False)
-hornear_cantos()
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT))
-print('OK', sum(resumen.values()), 'piezas,', calcos, 'calcos')
+# ---------------- un dedo en la escena ----------------
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import g_cables
+def instanciar(pref='', escala=1.0, codigo='NPX-G05  L5', coleccion=None):
+    """un dedo: marcos con el prefijo (base → yugo → p1 → p2 → p3, actuadores y amortiguador apuntados), las piezas
+    compartiendo MALLAS, el resorte escalado por driver, los cables con su ruta prefijada y los calcos. El marco
+    'base' lleva la escala; devuelve el diccionario de marcos (claves sin prefijo)"""
+    col = coleccion or S.collection
+    M = {}
+    def vacio(nombre, padre=None, loc=(0, 0, 0)):
+        e = bpy.data.objects.new(pref + nombre, None); e.empty_display_size = 2; col.objects.link(e)
+        if padre: e.parent = M[padre]
+        e.location = loc; M[nombre] = e; return e
+    vacio('base'); vacio('yugo', 'base', (0, -6.0, 0)); vacio('p1', 'yugo', (0, 6.0, 0)); vacio('p2', 'p1', (0, L1, 0)); vacio('p3', 'p2', (0, L2, 0))
+    for nom, a in ACT.items():
+        m0, (y0, z0) = a['ancla']; m1, (y1, z1) = a['mani']
+        vacio(f'act_{nom}_ancla', m0, (0, y0, z0)); vacio(f'act_{nom}_mani', m1, (0, y1, z1))
+        vacio(f'act_{nom}_c', f'act_{nom}_ancla'); vacio(f'act_{nom}_v', f'act_{nom}_mani')
+    m0, (y0, z0) = AMORT['ancla']; m1, (y1, z1) = AMORT['mani']
+    vacio('amort_ancla', m0, (0, y0, z0)); vacio('amort_mani', m1, (0, y1, z1)); vacio('amort_c', 'amort_ancla'); vacio('amort_v', 'amort_mani'); vacio('amort_r', 'amort_ancla')
+    for nom in list(ACT) + ['amort']:
+        k_ = 'amort' if nom == 'amort' else f'act_{nom}'
+        k = M[f'{k_}_c'].constraints.new('DAMPED_TRACK'); k.target = M[f'{k_}_mani']; k.track_axis = 'TRACK_Z'
+        k = M[f'{k_}_v'].constraints.new('DAMPED_TRACK'); k.target = M[f'{k_}_ancla']; k.track_axis = 'TRACK_Z'
+    k = M['amort_r'].constraints.new('DAMPED_TRACK'); k.target = M['amort_mani']; k.track_axis = 'TRACK_Z'
+    for p in PIEZAS:
+        if p['nombre'] not in MALLAS: continue
+        ob = bpy.data.objects.new(pref + p['nombre'], MALLAS[p['nombre']]); col.objects.link(ob); ob.parent = M[p['marco']]
+        if p['marco'] == 'yugo': ob.location = (0, 6.0, 0)                  # el yugo está definido en coordenadas de la base
+        ob['tipo'] = p['tipo']; ob['material'] = p['mat']; ob['orden'] = p['orden']; ob['giro'] = p['giro']; ob['dedo'] = pref
+        if p['montaje'] is not None: ob['montaje'] = p['montaje']
+    ob = bpy.data.objects.get(pref + 'amort_resorte')
+    if ob:                                                                    # el resorte se escala con la distancia entre ojos
+        ob.location = (0, 0, 2.4)
+        dr = ob.driver_add('scale', 2).driver; dr.type = 'SCRIPTED'
+        v = dr.variables.new(); v.name = 'd'; v.type = 'LOC_DIFF'; v.targets[0].id = M['amort_ancla']; v.targets[1].id = M['amort_mani']
+        dr.expression = f'(d / {escala} - 5.0) / {RESORTE_L}'
+    for c in CABLES_DEF:
+        me = bpy.data.meshes.new(pref + c['nombre']); ob = bpy.data.objects.new(pref + c['nombre'], me); col.objects.link(ob)
+        ob['ruta'] = json.dumps([[pref + m, x, y, z] for m, x, y, z in c['ruta']]); ob['seccion'] = [c['a'] * escala, c['b'] * escala]
+        ob['lados'] = c['lados']; ob['muestras'] = c['muestras']; ob['tipo'] = c['tipo']; ob['orden'] = c['orden']; ob['ref'] = [0, 0, 1]; ob['dedo'] = pref
+        me.materials.append(mat(c['mat']))
+    for nombre, me, marco, mat_ in calcos(codigo):
+        ob = bpy.data.objects.new(pref + nombre, me); col.objects.link(ob); ob.parent = M[marco]
+        if not me.materials: me.materials.append(mat(mat_))
+        ob['tipo'] = 'calco'; ob['orden'] = 0.99; ob['montaje'] = [0, 0, 5]; ob['dedo'] = pref
+    M['base'].scale = (escala, escala, escala)
+    return M
+
+def pose(M, mcp=10, pip=22, dip=14, abd=0):
+    M['yugo'].rotation_euler = (0, 0, rad(abd))
+    M['p1'].rotation_euler = (rad(-mcp), 0, 0); M['p2'].rotation_euler = (rad(-pip), 0, 0); M['p3'].rotation_euler = (rad(-dip), 0, 0)
+
+def rehacer_cables(primera=False):
+    marcos = {o.name: o for o in bpy.data.objects if o.type == 'EMPTY'}; bpy.context.view_layer.update()
+    for ob in bpy.data.objects:
+        if 'ruta' in ob: g_cables.rehacer(ob, marcos, primera=primera)
+
+def conteo():
+    r = {}
+    for p in PIEZAS: r[p['tipo']] = r.get(p['tipo'], 0) + 1
+    for c in CABLES_DEF: r[c['tipo']] = r.get(c['tipo'], 0) + 1
+    return r
+
+if __name__ == '__main__':
+    OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/menique.blend'
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+    geometria(); materiales(); materiales_cables(); mallas()
+    col = bpy.data.collections.new('menique'); S.collection.children.link(col)
+    M = instanciar('', 1.0, 'NPX-G05  L5', col)
+    pose(M); rehacer_cables(primera=True)
+    resumen = conteo(); ncalcos = len([o for o in bpy.data.objects if o.get('tipo') == 'calco'])
+    json.dump(dict(piezas=sum(resumen.values()), calcos=ncalcos, por_tipo=dict(sorted(resumen.items(), key=lambda x: -x[1])), largo_mm=L1 + L2 + L3 + 28,
+                   falanges=dict(p1=L1, p2=L2, p3=L3), pernos=PIN, actuadores={k: dict(cuerpo=v['cuerpo'], vastago=v['vastago']) for k, v in ACT.items()}),
+              open(os.path.splitext(OUT)[0] + '.json', 'w'), indent=1, ensure_ascii=False)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT))
+    print('OK', sum(resumen.values()), 'piezas,', ncalcos, 'calcos')
