@@ -90,7 +90,7 @@ void main() {
   if (dot(n, v) < 0.0) n = -n;
   float dist = length(vPos - uCam);
 #ifdef LINEA
-  vec3 cl = vC * vE * uK * (0.75 + 0.25 * sin(uT * 1.3 + vPos.y * 2.0));
+  vec3 cl = vC * vE * uK * (0.75 + 0.25 * sin(uT * 1.3 + vPos.y * 2.0)) * smoothstep(1.2, 3.8, dist);
   gl_FragColor = vec4(cl * exp(-pow(uDens * dist, 2.0)), 1.0);
   return;
 #endif
@@ -124,7 +124,7 @@ void main() {
   gl_FragColor = vec4(mix(uNiebla, col, exp(-pow(uDens * dist, 2.0))), 1.0);
 }`
 
-// Genos: piel de luz (PIEL), piezas (sin define), ojos (OJO), ecos (PIEL + ECO, aditivo)
+// Genos: piel de luz (PIEL; el torso además DISUELVE, los brazos BRAZO), piezas (sin define), ojos (OJO), ecos (PIEL + ECO, aditivo)
 const VS_G = `precision highp float;
 attribute vec3 position; attribute vec3 normal; attribute vec4 color; attribute float emis; attribute vec2 mr;
 uniform mat4 world; uniform mat4 viewProjection;
@@ -134,7 +134,7 @@ const FS_G = `precision highp float;
 varying vec3 vPos; varying vec3 vN; varying vec3 vC; varying float vE; varying vec2 vMR; varying vec3 vL;
 uniform vec3 uCam; uniform float uT; uniform vec3 uLuzDir; uniform vec3 uNiebla; uniform float uDens;
 uniform vec4 uScan; uniform vec4 uBrasaL; uniform float uRet; uniform float uEmis; uniform float uRim; uniform float uEco;
-uniform float uOnda; uniform vec3 uOndaP; uniform float uOjos; uniform float uArma; uniform float uAparece;
+uniform float uOnda; uniform vec3 uOndaP; uniform float uOjos; uniform float uArma; uniform float uAparece; uniform vec2 uPulsoB;
 ${RUIDO}
 vec3 hash33(vec3 p) { return vec3(hash3(p), hash3(p + 19.19), hash3(p + 47.47)); }
 float celdas(vec3 p) {
@@ -146,9 +146,9 @@ float celdas(vec3 p) {
 }
 void main() {
   float borde = 0.0;
-#ifdef PIEL
+#ifdef DISUELVE
   float nz = ruido(vL * 0.035) * 0.65 + ruido(vL * 0.09) * 0.35;
-  float kd = (vL.y + 455.0) / 70.0 + (nz - 0.5) * 1.4;
+  float kd = (vL.y + 660.0) / 80.0 + (nz - 0.5) * 1.4;
   if (kd < 0.5) discard;
   borde = 1.0 - smoothstep(0.5, 0.64, kd);
 #endif
@@ -190,6 +190,9 @@ void main() {
 #ifdef OJO
   e *= uOjos;
 #endif
+#ifdef BRAZO
+  e *= 1.0 + uPulsoB.x * 3.5 * exp(-pow((length(vL) - uPulsoB.y) / 32.0, 2.0));   // luz que baja del hombro a la palma
+#endif
   col += vC * e * uEmis + vec3(0.6, 0.85, 1.0) * borde * 2.6;
 #ifdef ECO
   col = vec3(0.25, 0.55, 1.0) * (rim * 1.5 + ce * 0.45 + vE * 0.35 + borde) * uEco;
@@ -204,11 +207,15 @@ void main() {
 // sin POLVO: vuelos de un punto a otro (curva de Bézier) que se programan con a0/a1/a2.
 const VS_P = `precision highp float;
 attribute vec3 position; attribute vec4 a0; attribute vec4 a1; attribute vec4 a2;
-uniform mat4 viewProjection; uniform float uT; uniform vec3 uDer; uniform vec3 uArr; uniform float uArriba; uniform float uAbajo;
+uniform mat4 viewProjection; uniform float uT; uniform vec3 uDer; uniform vec3 uArr; uniform float uArriba; uniform float uAbajo; uniform vec3 uCentro;
 varying vec2 vUV; varying float vA;
 void main() {
   vec3 c; float a; float sz = a2.w;
-#ifdef POLVO
+#ifdef ORBE
+  float ang = a0.x + uT * a0.y; float rr = a0.z * (0.8 + 0.2 * sin(uT * 1.7 + a0.w * 9.0));
+  c = uCentro + vec3(cos(ang) * rr, sin(ang * 1.37 + a0.w * 6.28) * rr * 0.55, sin(ang) * rr);
+  a = 0.55 + 0.45 * sin(uT * 3.0 + a0.w * 20.0);
+#elif defined(POLVO)
   float s = fract(uT / a1.w + a0.w);
   float y = mix(uArriba, uAbajo, s);
   float ang = a0.x + s * a0.y * 6.2832 + uT * 0.25;
@@ -383,12 +390,12 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
       const matGenos = (nombre: string, defs: string[], emis = 1, aditivo = false) => {
         const m = new B.ShaderMaterial(nombre, scene, { vertexSource: VS_G, fragmentSource: FS_G }, {
           attributes: ['position', 'normal', 'color', 'emis', 'mr'],
-          uniforms: ['world', 'viewProjection', 'uCam', 'uT', 'uLuzDir', 'uNiebla', 'uDens', 'uScan', 'uBrasaL', 'uRet', 'uEmis', 'uRim', 'uEco', 'uOnda', 'uOndaP', 'uOjos', 'uArma', 'uAparece'],
+          uniforms: ['world', 'viewProjection', 'uCam', 'uT', 'uLuzDir', 'uNiebla', 'uDens', 'uScan', 'uBrasaL', 'uRet', 'uEmis', 'uRim', 'uEco', 'uOnda', 'uOndaP', 'uOjos', 'uArma', 'uAparece', 'uPulsoB'],
           defines: defs.map((d) => `#define ${d}`), needAlphaBlending: aditivo,
         })
         m.setVector3('uLuzDir', LUZ_DIR); m.setColor3('uNiebla', NIEBLA); m.setFloat('uDens', 0.034); m.setFloat('uEmis', emis); m.setFloat('uRim', 1.6)
         m.setVector4('uScan', new B.Vector4(0, 0, 0, 0)); m.setVector4('uBrasaL', new B.Vector4(0, 0, 0, 0)); m.setFloat('uRet', 1); m.setFloat('uEco', 0)
-        m.setFloat('uOnda', 0); m.setVector3('uOndaP', B.Vector3.Zero()); m.setFloat('uOjos', 1); m.setFloat('uArma', 0); m.setFloat('uAparece', 1)
+        m.setFloat('uOnda', 0); m.setVector3('uOndaP', B.Vector3.Zero()); m.setFloat('uOjos', 1); m.setFloat('uArma', 0); m.setFloat('uAparece', 1); m.setVector2('uPulsoB', new B.Vector2(0, 0))
         if (aditivo) { m.alphaMode = B.Engine.ALPHA_ONEONE; m.disableDepthWrite = true; m.backFaceCulling = true }
         matsG.push(m); return m
       }
@@ -422,24 +429,29 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
       const nCabeza = new B.TransformNode('nCabeza', scene); nCabeza.parent = raiz; nCabeza.position.copyFrom(PIVOTE)
       const nucleoL = cv(GD.nucleo), pisoN = GD.piso_nucleo as number
       const BRASA_L = new B.Vector3(nucleoL.x, nucleoL.y, -(pisoN + 1.5))
-      const mPiel = matGenos('piel', ['PIEL', 'ARMA'], 1.15), mPieza = matGenos('pieza', ['ARMA'], 1.0), mOjo = matGenos('ojo', ['OJO', 'ARMA'], 1.2)
+      const mPiel = matGenos('piel', ['PIEL', 'ARMA'], 1.15), mTorso = matGenos('torso', ['PIEL', 'ARMA', 'DISUELVE'], 1.15), mBrazo = matGenos('brazo', ['PIEL', 'ARMA', 'BRAZO'], 1.15)
+      const mPieza = matGenos('pieza', ['ARMA'], 1.0), mOjo = matGenos('ojo', ['OJO', 'ARMA'], 1.2)
+      const HOMBRO_D = cv(GD.hombro), HOMBRO_I = new B.Vector3(-HOMBRO_D.x, HOMBRO_D.y, HOMBRO_D.z)
+      const nBrazo: Record<string, InstanceType<typeof B.TransformNode>> = {}
+      for (const [k, h] of [['brazo_d', HOMBRO_D], ['brazo_i', HOMBRO_I]] as const) { const n = new B.TransformNode('n' + k, scene); n.parent = raiz; n.position.copyFrom(h); nBrazo[k] = n }
+      const PALMA_D = cv(GD.palma).subtract(HOMBRO_D).add(cv(GD.normal_palma).scale(16)), PALMA_I = new B.Vector3(-PALMA_D.x, PALMA_D.y, PALMA_D.z)
       const mBrasa = matGenos('brasa', [], 0.5)
       const g: Record<string, Malla> = {}
       for (const [nm, pt] of partes) {
         if (!nm.startsWith('g_')) continue
         const k = nm.slice(2)
-        const enCabeza = k === 'cabeza' || k.startsWith('ojo')
-        const m = mallaDe(k, pt, enCabeza ? PIVOTE : k === 'brasa' ? BRASA_L : undefined)
-        m.parent = enCabeza ? nCabeza : raiz
+        const enCabeza = k === 'cabeza' || k.startsWith('ojo'), esBrazo = k.startsWith('brazo')
+        const m = mallaDe(k, pt, enCabeza ? PIVOTE : k === 'brasa' ? BRASA_L : esBrazo ? (k === 'brazo_d' ? HOMBRO_D : HOMBRO_I) : undefined)
+        m.parent = enCabeza ? nCabeza : esBrazo ? nBrazo[k] : raiz
         if (k === 'brasa') m.position.copyFrom(BRASA_L)
-        m.material = k === 'cabeza' || k === 'torso' ? mPiel : k.startsWith('ojo') ? mOjo : k === 'brasa' ? mBrasa : mPieza
-        if (k === 'cabeza' || k === 'torso') m.isPickable = true
+        m.material = k === 'cabeza' ? mPiel : k === 'torso' ? mTorso : esBrazo ? mBrazo : k.startsWith('ojo') ? mOjo : k === 'brasa' ? mBrasa : mPieza
+        if (k === 'cabeza' || k === 'torso' || esBrazo) m.isPickable = true
         g[k] = m
       }
-      for (const k of ['cabeza', 'torso']) g[k]?.createOrUpdateSubmeshesOctree(32, 2)
+      for (const k of ['cabeza', 'torso', 'brazo_d', 'brazo_i']) g[k]?.createOrUpdateSubmeshesOctree(32, 2)
 
       // ecos: copias que comparten la geometría, con un material aditivo
-      const mEco = matGenos('eco', ['PIEL', 'ECO'], 1, true)
+      const mEco = matGenos('eco', ['PIEL', 'ECO', 'DISUELVE'], 1, true)
       const ecos: { nodo: InstanceType<typeof B.TransformNode>; cab: InstanceType<typeof B.TransformNode>; t0: number; dur: number; ang: number; alt: number }[] = []
       const NECOS = quieto ? 0 : movil ? 1 : 3
       for (let i = 0; i < NECOS; i++) {
@@ -447,6 +459,10 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
         const cab = new B.TransformNode('ecoCab' + i, scene); cab.parent = nodo; cab.position.copyFrom(PIVOTE)
         const c1 = g.cabeza?.clone('ecoC' + i, cab), c2 = g.torso?.clone('ecoT' + i, nodo)
         if (c1) { c1.material = mEco; c1.isPickable = false } if (c2) { c2.material = mEco; c2.isPickable = false }
+        for (const [k, h] of [['brazo_d', HOMBRO_D], ['brazo_i', HOMBRO_I]] as const) {
+          const n = new B.TransformNode('ecoB' + k + i, scene); n.parent = nodo; n.position.copyFrom(h)
+          const c3 = g[k]?.clone('ecoB' + k + i, n); if (c3) { c3.material = mEco; c3.isPickable = false }
+        }
         nodo.setEnabled(false); ecos.push({ nodo, cab, t0: -100, dur: 3.2, ang: 0, alt: 0 })
       }
 
@@ -476,7 +492,7 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
       }
 
       // ---------- partículas ----------
-      const sistema = (nombre: string, N: number, polvo: boolean, col: C3) => {
+      const sistema = (nombre: string, N: number, modo: '' | 'POLVO' | 'ORBE', col: C3) => {
         const P = new Float32Array(N * 12), I = new Uint32Array(N * 6), A0 = new Float32Array(N * 16), A1 = new Float32Array(N * 16), A2 = new Float32Array(N * 16)
         const esq = [-1, -1, 1, -1, 1, 1, -1, 1]
         for (let i = 0; i < N; i++) {
@@ -487,23 +503,31 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
         m.setVerticesData('a0', A0, true, 4); m.setVerticesData('a1', A1, true, 4); m.setVerticesData('a2', A2, true, 4)
         m.alwaysSelectAsActiveMesh = true; m.isPickable = false
         const mat = new B.ShaderMaterial(nombre, scene, { vertexSource: VS_P, fragmentSource: FS_P }, {
-          attributes: ['position', 'a0', 'a1', 'a2'], uniforms: ['viewProjection', 'uT', 'uDer', 'uArr', 'uArriba', 'uAbajo', 'uCol'],
-          defines: polvo ? ['#define POLVO'] : [], needAlphaBlending: true,
+          attributes: ['position', 'a0', 'a1', 'a2'], uniforms: ['viewProjection', 'uT', 'uDer', 'uArr', 'uArriba', 'uAbajo', 'uCol', 'uCentro'],
+          defines: modo ? [`#define ${modo}`] : [], needAlphaBlending: true,
         })
         mat.alphaMode = B.Engine.ALPHA_ONEONE; mat.disableDepthWrite = true; mat.backFaceCulling = false; mat.setColor3('uCol', col)
-        mat.setFloat('uArriba', H0 - 0.43 * EG * 1000); mat.setFloat('uAbajo', FJ.cuba.z_resina + 0.02)
+        mat.setFloat('uArriba', H0 - 0.6 * EG * 1000); mat.setFloat('uAbajo', FJ.cuba.z_resina + 0.02); mat.setVector3('uCentro', B.Vector3.Zero())
         m.material = mat
         return { m, mat, A0, A1, A2, N, i: 0 }
       }
       const NP = movil ? 700 : 1600
-      const polvo = sistema('polvo', NP, true, new B.Color3(0.35, 0.65, 1.0))
+      const polvo = sistema('polvo', NP, 'POLVO', new B.Color3(0.35, 0.65, 1.0))
       for (let i = 0; i < NP; i++) {
         const v0 = [Math.random() * 6.283, 0.4 + Math.random() * 1.2, 0.05 + Math.random() * 0.3, Math.random()]
         const v1 = [Math.random(), Math.random() ** 2, 0, 3.5 + Math.random() * 3.5], v2 = [0, 0, 0, 0.006 + Math.random() * 0.012]
         for (let k = 0; k < 4; k++) { polvo.A0.set(v0, (4 * i + k) * 4); polvo.A1.set(v1, (4 * i + k) * 4); polvo.A2.set(v2, (4 * i + k) * 4) }
       }
       polvo.m.updateVerticesData('a0', polvo.A0); polvo.m.updateVerticesData('a1', polvo.A1); polvo.m.updateVerticesData('a2', polvo.A2)
-      const materia = sistema('materia', movil ? 1400 : 3200, false, new B.Color3(0.45, 0.8, 1.0))
+      const materia = sistema('materia', movil ? 1400 : 3200, '', new B.Color3(0.45, 0.8, 1.0))
+      const NO = movil ? 120 : 240, orbe = sistema('orbe', NO, 'ORBE', new B.Color3(0.5, 0.85, 1.0))
+      for (let i = 0; i < NO; i++) {
+        const v0 = [Math.random() * 6.283, (0.6 + Math.random() * 1.6) * (Math.random() < 0.5 ? 1 : -1), 0.03 + Math.random() * 0.1, Math.random()], v2 = [0, 0, 0, 0.009 + Math.random() * 0.014]
+        for (let k = 0; k < 4; k++) { orbe.A0.set(v0, (4 * i + k) * 4); orbe.A2.set(v2, (4 * i + k) * 4) }
+      }
+      orbe.m.updateVerticesData('a0', orbe.A0); orbe.m.updateVerticesData('a2', orbe.A2)
+      const palmaW = (lado: 'd' | 'i') => B.Vector3.TransformCoordinates(lado === 'd' ? PALMA_D : PALMA_I, nBrazo[lado === 'd' ? 'brazo_d' : 'brazo_i'].getWorldMatrix())
+      const dePalmas = () => { const p = palmaW(Math.random() < 0.5 ? 'd' : 'i'); return [p.x + (Math.random() - 0.5) * 0.06, p.y + Math.random() * 0.05, p.z + (Math.random() - 0.5) * 0.06] }
       const enCuba = () => { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (FJ.cuba.r - 0.15); return [Math.cos(a) * r, FJ.cuba.z_resina + 0.02, Math.sin(a) * r] }
       const sucios = new Set<ReturnType<typeof sistema>>()
       const volar = (n: number, de: () => number[], a: () => number[], t0: number, dur: number, curva = 0.8, tam = 0.012, S = materia) => {
@@ -523,19 +547,20 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
         fragmentSource: 'precision highp float; varying vec2 vUV; uniform float uK; uniform float uT; void main() { float d = length(vUV); float a = exp(-d * d * 7.0) * 1.4 + exp(-d * 3.2) * 0.35; float r = 0.9 + 0.1 * sin(atan(vUV.y, vUV.x) * 7.0 + uT * 2.0); gl_FragColor = vec4(vec3(1.0, 0.42, 0.12) * a * r * uK, 1.0); }',
       }, { attributes: ['position', 'uv'], uniforms: ['worldViewProjection', 'uK', 'uT'], needAlphaBlending: true })
       matHalo.alphaMode = B.Engine.ALPHA_ONEONE; matHalo.disableDepthWrite = true; matHalo.backFaceCulling = false; matHalo.setFloat('uK', 0); halo.material = matHalo; halo.setEnabled(false)
-      const chispas = sistema('chispas', movil ? 200 : 420, false, new B.Color3(1.0, 0.5, 0.18))
+      const chispas = sistema('chispas', movil ? 200 : 420, '', new B.Color3(1.0, 0.5, 0.18))
       let tChispa = 0
 
       // ---------- estado ----------
       const st = {
         t: 0, entrada: 0, mira: new B.Vector3(0, H0, -6), yaw: 0, pitch: 0, ojos: 1, scan: 0, scanP: B.Vector3.Zero(), hover: false,
         onda: 0, ondaP: B.Vector3.Zero(), abre: 0, abreT: -100, eco: -100, ultimoEco: 0, merkFlash: 0, glow: 1, arma: 0, tArma: 0,
+        pulsoB: -100, gesto: -100, gestoP: B.Vector3.Zero(), brazoD: 0, brazoI: 0,
       }
       const ondas: number[] = new Array(24).fill(0); let iOnda = 0
       const salpica = (x: number, z: number, w = 1) => { ondas.splice(iOnda * 4, 4, x, z, st.t, w); iOnda = (iOnda + 1) % 6 }
 
       // ---------- cámara y posproceso ----------
-      const cam = new B.ArcRotateCamera('cam', -Math.PI / 2 + 0.25, 1.47, movil ? 6.4 : 4.9, new B.Vector3(0, H0 - 0.5, 0), scene)
+      const cam = new B.ArcRotateCamera('cam', -Math.PI / 2 + 0.25, 1.47, movil ? 6.8 : 5.0, new B.Vector3(0, H0 - 0.72, 0), scene)
       cam.fov = movil ? 0.9 : 0.72; cam.minZ = 0.05; cam.maxZ = 90; cam.lowerBetaLimit = 0.95; cam.upperBetaLimit = 1.62; cam.lowerRadiusLimit = 2.4; cam.upperRadiusLimit = 13
       cam.attachControl(canvas, true); cam.inputs.removeByType('ArcRotateCameraMouseWheelInput'); cam.panningSensibility = 0
       cam.angularSensibilityX = 2400; cam.angularSensibilityY = 2800; cam.inertia = 0.86
@@ -553,7 +578,7 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
       const rayo = (ex: number, ey: number) => { const r = canvas.getBoundingClientRect(); return scene.createPickingRay(ex - r.left, ey - r.top, B.Matrix.Identity(), cam) }
       const invRaiz = new B.Matrix()
       const aLocal = (w: V3) => { raiz.getWorldMatrix().invertToRef(invRaiz); return B.Vector3.TransformCoordinates(w, invRaiz) }
-      const tocaGenos = (ex: number, ey: number) => scene.pickWithRay(rayo(ex, ey), (m) => m === g.cabeza || m === g.torso)
+      const tocaGenos = (ex: number, ey: number) => scene.pickWithRay(rayo(ex, ey), (m) => m === g.cabeza || m === g.torso || m === g.brazo_d || m === g.brazo_i)
       const tocaFrag = (ex: number, ey: number) => {
         const pr = rayo(ex, ey); let mejor: Frag | null = null, dm = 1e9
         for (const f of frags) {
@@ -584,8 +609,8 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
         f.R = clamp(B.Vector3.Distance(p, CENTRO), 1.2, 2.4); f.f0 = Math.random() * 6.28 - f.w * (st.t + dur + 2.4)
         f.desde = [p.x, p.y, p.z]; f.mezcla = 0; f.nace = st.t
         f.nodo.position.copyFrom(p); f.estado = 'llega'; f.tCambio = st.t + dur
-        volar(movil ? 160 : 320, enCuba, () => [p.x + (Math.random() - 0.5) * 0.25, p.y + (Math.random() - 0.5) * 0.25, p.z + (Math.random() - 0.5) * 0.25], st.t, dur, 1.2)
-        st.mira.copyFrom(p); st.ojos = 2.2; st.merkFlash = 1; son()?.campana()
+        volar(movil ? 160 : 320, dePalmas, () => [p.x + (Math.random() - 0.5) * 0.25, p.y + (Math.random() - 0.5) * 0.25, p.z + (Math.random() - 0.5) * 0.25], st.t + 0.35, dur - 0.35, 0.7)
+        st.mira.copyFrom(p); st.ojos = 2.2; st.merkFlash = 1; st.pulsoB = st.t; st.gesto = st.t; st.gestoP.copyFrom(p); son()?.campana()
       }
       const desarmar = (f: Frag, volver = true) => {
         if (f.estado !== 'vivo') return
@@ -599,7 +624,8 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
       const rearmar = (f: Frag) => {
         const dur = 1.8, dest = orbita(f, st.t + dur, new B.Vector3())
         f.estado = 'llega'; f.tCambio = st.t + dur; f.desde = null; f.mezcla = 1; f.nace = st.t
-        volar(movil ? 140 : 280, enCuba, () => [dest.x + (Math.random() - 0.5) * 0.22, dest.y + (Math.random() - 0.5) * 0.22, dest.z + (Math.random() - 0.5) * 0.22], st.t, dur, 1.0)
+        volar(movil ? 140 : 280, dePalmas, () => [dest.x + (Math.random() - 0.5) * 0.22, dest.y + (Math.random() - 0.5) * 0.22, dest.z + (Math.random() - 0.5) * 0.22], st.t + 0.35, dur - 0.35, 0.7)
+        st.pulsoB = st.t
         son()?.campana(0.5)
       }
       const abrirPecho = () => { if (st.t - st.abreT < 6.5) return; st.abreT = st.t; son()?.calor() }
@@ -663,6 +689,18 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
         raiz.position.y = H0 + 0.035 * Math.sin(t * 0.7 * lento)
         raiz.rotation.y = 0.05 * Math.sin(t * 0.21 * lento)
         if (g.torso) { const r = Math.sin(t * 1.1 * lento); g.torso.scaling.set(1 + 0.004 * r, 1, 1 + 0.008 * r) }
+        // brazos: se mecen; al fabricar, el del lado del objetivo se levanta hacia él; al abrir el pecho se abren
+        const ag = t - st.gesto, gw = sst(0, 0.45, ag) * (1 - sst(2.2, 3.2, ag))
+        const gl = aLocal(st.gestoP)
+        for (const [k, sgn] of [['brazo_d', 1], ['brazo_i', -1]] as const) {
+          const n = nBrazo[k]; if (!n) continue
+          const h = k === 'brazo_d' ? HOMBRO_D : HOMBRO_I, mio = sgn * gl.x > -40
+          const alza = clamp(0.16 + (gl.y - (h.y - 300)) / 1400, 0.04, 0.34) * (mio ? 1 : 0.35)
+          const giro = clamp(Math.atan2(-(gl.x - h.x), -(gl.z - h.z)) * 0.55, -0.5, 0.5) * (mio ? 1 : 0.2)
+          const ox = 0.035 * Math.sin(t * 0.6 * lento + sgn) + alza * gw, oy = giro * gw, oz = sgn * (0.02 * Math.sin(t * 0.45 * lento) + 0.16 * st.abre)
+          n.rotation.x += (ox - n.rotation.x) * (1 - Math.exp(-dt * 4)); n.rotation.y += (oy - n.rotation.y) * (1 - Math.exp(-dt * 4)); n.rotation.z += (oz - n.rotation.z) * (1 - Math.exp(-dt * 3))
+        }
+        const ap = t - st.pulsoB; mBrazo.setVector2('uPulsoB', new B.Vector2(ap < 1.3 ? 1 - ap / 1.3 : 0, ap * 700))
         // mirada: hacia el cursor, hacia lo que fabrica, o al pecho si lo abre
         const abierto = st.t - st.abreT < 5.2
         st.abre += ((abierto ? 1 : 0) - st.abre) * (1 - Math.exp(-dt * (abierto ? 2.2 : 3)))
@@ -712,7 +750,7 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
         if (merkaba) { merkaba.rotation.y += dt * 0.07 * lento; merkaba.rotation.x = 0.06 * Math.sin(t * 0.13) }
         if (orbitas) orbitas.rotation.y -= dt * 0.04 * lento
         st.merkFlash = Math.max(0, st.merkFlash - dt * 0.8)
-        matMerk?.setFloat('uK', 1 + 1.6 * st.merkFlash)
+        matMerk?.setFloat('uK', 0.6 + 1.4 * st.merkFlash)
         // fragmentos
         for (const f of frags) {
           if (f.estado === 'llega' && t >= f.tCambio) { f.estado = 'vivo'; for (let k = 0; k < 2; k++) salpica(...(enCuba().filter((_, i) => i !== 1) as [number, number]), 0.5) }
@@ -735,7 +773,9 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
       const efectos = () => {
         const t = st.t
         const view = cam.getViewMatrix(); const der = new B.Vector3(view.m[0], view.m[4], view.m[8]), arr = new B.Vector3(view.m[1], view.m[5], view.m[9])
-        for (const S of [polvo, materia, chispas]) { S.mat.setFloat('uT', t); S.mat.setVector3('uDer', der); S.mat.setVector3('uArr', arr) }
+        for (const S of [polvo, materia, chispas, orbe]) { S.mat.setFloat('uT', t); S.mat.setVector3('uDer', der); S.mat.setVector3('uArr', arr) }
+        const pd = palmaW('d'), pi = palmaW('i'); orbe.mat.setVector3('uCentro', pd.add(pi).scale(0.5).addInPlaceFromFloats(0, 0.07, 0))
+        const fresco = Math.max(0, 1 - (t - st.gesto) / 2.5); orbe.mat.setColor3('uCol', new B.Color3(0.5, 0.85, 1.0).scale(st.arma * (0.8 + 1.6 * fresco)))
         for (const S of sucios) { S.m.updateVerticesData('a0', S.A0); S.m.updateVerticesData('a1', S.A1); S.m.updateVerticesData('a2', S.A2) }
         sucios.clear()
         const pecho = B.Vector3.TransformCoordinates(nucleoL, raiz.getWorldMatrix())
@@ -748,9 +788,9 @@ export default function GenosForja({ config }: { config: AgentDomainConfig }) {
       // ---------- cámara: deriva lenta, planos cuando nadie toca ----------
       const camara = (dt: number) => {
         const t = st.t
-        const objetivoT = new B.Vector3(0, H0 - 0.5, 0)
+        const objetivoT = new B.Vector3(0, H0 - 0.72, 0)
         if (t - ultimoArrastre > 5) {
-          let rad = movil ? 6.4 : 4.9, beta = 1.47, aOff = 0.25 * Math.sin(t * 0.05)
+          let rad = movil ? 6.8 : 5.0, beta = 1.47, aOff = 0.25 * Math.sin(t * 0.05)
           if (t - st.entrada > 18 && !quieto) {
             const plano = Math.floor((t - st.entrada) / 10) % 4
             if (plano === 1) { rad = 2.5; beta = 1.52; objetivoT.y = H0 - 0.05 } else if (plano === 2) { rad = 8.5; beta = 1.55; aOff = 0.6; objetivoT.y = H0 - 0.9 } else if (plano === 3) { rad = 6.0; beta = 1.12; aOff = -0.5 }
