@@ -7,6 +7,7 @@ import AgentChannel from '@/components/proxyverse/AgentChannel'
 import Agent3DViewer, { type Agent3DConfig } from '@/components/proxyverse/Agent3DViewer'
 import AgentFaceViewer, { type AgentFaceConfig } from '@/components/proxyverse/AgentFaceViewer'
 import SnakeDomain, { type AgentDomainConfig } from '@/components/proxyverse/SnakeDomain'
+import GenosForja from '@/components/proxyverse/GenosForja'
 import PrototypeFragments from '@/components/proxyverse/PrototypeFragments'
 import { db } from '@/src/db'
 import { agentDiaryEntries } from '@/src/db/schema'
@@ -39,9 +40,11 @@ const AGENT_FACES: Record<string, AgentFaceConfig> = {
 
 // Expansión de dominio — el perfil entero como territorio del agente: la primera
 // pantalla es su mundo en 3D (Snake: la selva digital donde la serpiente pasea e
-// interactúa) y el resto del perfil sigue debajo. Reemplaza al retrato.
-const AGENT_DOMAINS: Record<string, AgentDomainConfig> = {
-  snake: { base: '/models/snake/dominio', poster: '/models/snake/dominio-poster.jpg' },
+// interactúa; Genos: la Forja donde flota y fabrica materia en el aire) y el resto
+// del perfil sigue debajo. Reemplaza al retrato.
+const AGENT_DOMAINS: Record<string, { config: AgentDomainConfig; Vista: typeof SnakeDomain }> = {
+  snake: { config: { base: '/models/snake/dominio', poster: '/models/snake/dominio-poster.jpg' }, Vista: SnakeDomain },
+  genos: { config: { base: '/models/genos/forja', poster: '/models/genos/forja-poster.jpg' }, Vista: GenosForja },
 }
 
 // Retrato animado por agente — generado a partir del retrato canónico 2D
@@ -122,7 +125,7 @@ export default async function AgentProfilePage({ params }: { params: Promise<{ i
       <div className="crt-scanlines" />
       <div className="tech-grid" />
 
-      {domain && <SnakeDomain config={domain} />}
+      {domain && <domain.Vista config={domain.config} />}
 
       <div style={{ position: 'relative', zIndex: 1, maxWidth: 760, margin: '0 auto', padding: domain ? '40px 24px 80px' : '104px 24px 80px' }}>
         <Link href="/proxyverse" className="press tap-ext" style={{
