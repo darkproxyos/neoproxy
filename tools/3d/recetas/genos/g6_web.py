@@ -42,7 +42,7 @@ def decimar(V, F, attrs, objetivo):
     return V2.reshape(-1, 3), F2.reshape(-1, 3), out
 
 blob = []; man = dict(partes={})
-OBJ = dict(cabeza=88000, torso=52000, ojo=2000, nucleo=34000, bisel=6000, collar=14000, compuerta_d=2400, compuerta_i=2400, brasa=1300)
+OBJ = dict(cabeza=88000, torso=60000, brazo_d=46000, brazo_i=46000, ojo=2000, nucleo=34000, bisel=6000, collar=14000, compuerta_d=2400, compuerta_i=2400, brasa=1300)
 for f in sorted(glob.glob(f'{G2}/*.npz')):
     nm = os.path.basename(f)[:-4]; z = np.load(f)
     V, F, at = decimar(z['V'], z['T'], dict(C=z['C'], X=np.c_[z['E'] / 4.0, z['MT'], z['R']]), OBJ.get(nm, 10 ** 9))

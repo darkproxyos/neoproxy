@@ -56,7 +56,7 @@ cd = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cd); S.collection
 S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = SAMP; S.cycles.use_denoising = True
 S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.view_settings.exposure = float(env('EXPO', 0.0))
 S.render.resolution_x = RES; S.render.resolution_y = int(RES * float(env('ASPECTO', 0.75)))
-VIS = {"frente": (0, 4, (0, 0, -150), 50, 1500), "tres4": (-35, 10, (0, 0, -150), 50, 1500), "perfil": (-90, 4, (0, -40, -150), 50, 1500), "cara": (-25, 4, (0, 0, -20), 70, 650), "caraf": (0, 2, (0, 0, -20), 70, 620), "carap": (-90, 2, (0, -40, -20), 70, 650), "espalda": (160, 10, (0, 0, -150), 50, 1500)}
+VIS = {"frente": (0, 4, (0, 30, -300), 50, 2000), "tres4": (-35, 10, (0, 30, -300), 50, 2000), "perfil": (-90, 4, (0, 30, -300), 50, 2000), "mano": (-20, 35, (150, 270, -560), 70, 700), "cara": (-25, 4, (0, 0, -20), 70, 650), "caraf": (0, 2, (0, 0, -20), 70, 620), "carap": (-90, 2, (0, -40, -20), 70, 650), "espalda": (160, 10, (0, 0, -150), 50, 1500)}
 if env('EXTRA'): exec(open(env('EXTRA')).read())
 for v in VIEWS:
     az, el, tgt, lens, dist = VIS[v]

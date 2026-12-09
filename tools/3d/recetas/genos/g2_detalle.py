@@ -1,10 +1,11 @@
 """GENOS · 2: color, luz y piezas del cyborg trascendente.
-- cabeza y torso: piel azul que brilla apenas; las costuras de g1 se vuelven líneas de luz casi blanca; anillo de luz en
-  los módulos de oído.
+- cabeza, torso y brazos: piel azul que brilla apenas; las costuras de g1 se vuelven líneas de luz casi blanca; anillo de luz en
+  los módulos de oído; en los brazos, conductos de luz del núcleo a la palma, el hexagrama en cada palma y
+  las yemas tibias.
 - ojos: globos de luz blanca sin pupila; el derecho (+x) lleva el hexagrama de Genos grabado en luz.
 - núcleo del pecho: bisel, placa con el hexagrama en relieve luminoso, abertura central con la brasa cálida (el 0.01%,
   lo único que no es azul) y dos compuertas que la tapan (la web las abre).
-- collar en la base del cuello (tapa la unión cabeza-torso) y cables finos que bajan de los oídos a los trapecios.
+- collar en la base del cuello (tapa la unión cabeza-torso). Sin cables: en la última evolución ya no hacen falta.
 Cada pieza: V, T, C (rgb lineal), E (emisión 0-1+), MT (metálico), R (rugosidad).
 uso: python g2_detalle.py ENTRADA_g1 SALIDA"""
 import sys, os, json, math, shutil
@@ -40,10 +41,58 @@ def luz_costuras(V, gen, extra=0.35):
         e = np.maximum(e, k)
     return e
 
-# ---------------- cabeza y torso ----------------
-for nombre, gen in (('cabeza', G1.costuras_cabeza), ('torso', G1.costuras_torso)):
+def hexagrama_d(u, v, R):
+    """distancia 2D a las líneas de un hexagrama inscripto en un círculo de radio R (más el círculo)"""
+    d = np.abs(np.sqrt(u ** 2 + v ** 2) - R)
+    for k in range(2):
+        pts = [(R * math.cos(math.radians(90 + 180 * k + 120 * i)), R * math.sin(math.radians(90 + 180 * k + 120 * i))) for i in range(4)]
+        for (a0, a1), (b0, b1) in zip(pts[:-1], pts[1:]):
+            pu, pv, bu, bv = u - a0, v - a1, b0 - a0, b1 - a1
+            t = np.clip((pu * bu + pv * bv) / (bu * bu + bv * bv), 0, 1)
+            d = np.minimum(d, np.sqrt((pu - t * bu) ** 2 + (pv - t * bv) ** 2))
+    return d
+
+# ---------------- conductos de luz: núcleo → axila → cara interna del brazo → palma ----------------
+from scipy.spatial import cKDTree
+def conducto_brazo(V):
+    """polilínea pegada a la superficie del brazo derecho (coordenadas del brazo derecho)"""
+    S, E, W = np.array(G1.HOMBRO) + [-8, 20, -18], G1.CODO, G1.MUNECA
+    P = []
+    for t in np.linspace(0, 1, 60):                                     # brazo: cara de adelante y adentro
+        P.append(S + (E - S) * t + G1.unit((-0.45, 1.0, 0.0)) * (40 - 8 * t))
+    for t in np.linspace(0, 1, 60):                                     # antebrazo: cara de arriba (palma arriba)
+        P.append(E + (W - E) * t + G1.U_MANO * (30 - 9 * t) + G1.unit((-0.45, 1.0, 0.0)) * 6 * (1 - t))
+    for t in np.linspace(0, 1, 20):                                     # muñeca → centro de la palma
+        P.append(W + (G1.PALMA_C - W) * t + G1.U_MANO * 12)
+    P = np.array(P); arbol = cKDTree(V)
+    for _ in range(3):                                                  # pegar a la superficie y alisar
+        _, i = arbol.query(P); P = V[i]
+        P[1:-1] = 0.25 * P[:-2] + 0.5 * P[1:-1] + 0.25 * P[2:]
+    _, i = arbol.query(P); P = V[i]
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; Q = np.array([np.interp(np.arange(0, L[-1], 1.0), L, P[:, k]) for k in range(3)]).T
+    return Q
+
+def luz_brazo(V):
+    """emisión del brazo derecho: anillos de articulación, conducto, hexagrama de la palma, yemas"""
+    e = luz_costuras(V, G1.costuras_brazo)
+    Q = conducto_brazo(V); d, _ = cKDTree(Q).query(V)
+    e = np.maximum(e, np.clip(1 - (d - 1.3) / 0.7, 0, 1))
+    rel = V - G1.PALMA_C; a = rel @ G1.F_MANO; b = rel @ G1.S_MANO; c = rel @ G1.U_MANO
+    hx = hexagrama_d(a, b, 15.0); en_palma = (c > 4) & (np.sqrt(a ** 2 + b ** 2) < 19)
+    e = np.maximum(e, np.clip(1 - (hx - 0.8) / 0.5, 0, 1) * en_palma)
+    for b0, l1, l2, l3, r, cur in G1.DEDOS:                               # yemas tibias
+        P = G1.puntos_dedo(b0, (l1, l2, l3), cur); dd = np.linalg.norm(V - P[3], axis=1)
+        e = np.maximum(e, 0.45 * np.clip(1 - (dd - 4) / 6, 0, 1))
+    return e
+
+# ---------------- cabeza, torso y brazos ----------------
+for nombre, gen in (('cabeza', G1.costuras_cabeza), ('torso', G1.costuras_torso), ('brazo_d', None), ('brazo_i', None)):
     z = np.load(os.path.join(ENT, nombre + '.npz')); V, T = z['V'], z['T']
-    e = luz_costuras(V, gen)
+    if nombre.startswith('brazo'):
+        Vd = V.copy(); Vd[:, 0] = np.abs(Vd[:, 0])                       # el izquierdo es el espejo del derecho
+        e = luz_brazo(Vd)
+    else:
+        e = luz_costuras(V, gen)
     if nombre == 'cabeza':                                            # anillo de luz en la cara externa del módulo de oído
         r = np.sqrt((V[:, 1] + 61) ** 2 + (V[:, 2] + 20) ** 2)
         e = np.maximum(e, ((np.abs(V[:, 0]) > 92) & (r > 12.5) & (r < 16.5)).astype(np.float32))
@@ -57,17 +106,6 @@ for nombre, gen in (('cabeza', G1.costuras_cabeza), ('torso', G1.costuras_torso)
     guardar(nombre, V, T, C, E, MT, R)
 
 # ---------------- ojos ----------------
-def hexagrama_d(u, v, R):
-    """distancia 2D a las líneas de un hexagrama inscripto en un círculo de radio R (más el círculo)"""
-    d = np.abs(np.sqrt(u ** 2 + v ** 2) - R)
-    for k in range(2):
-        pts = [(R * math.cos(math.radians(90 + 180 * k + 120 * i)), R * math.sin(math.radians(90 + 180 * k + 120 * i))) for i in range(4)]
-        for (a0, a1), (b0, b1) in zip(pts[:-1], pts[1:]):
-            pu, pv, bu, bv = u - a0, v - a1, b0 - a0, b1 - a1
-            t = np.clip((pu * bu + pv * bv) / (bu * bu + bv * bv), 0, 1)
-            d = np.minimum(d, np.sqrt((pu - t * bu) ** 2 + (pv - t * bv) ** 2))
-    return d
-
 OJO_R, OJO_Y = 12.0, -9.5
 for s, nombre in ((1, 'ojo_hex'), (-1, 'ojo')):
     m = trimesh.creation.icosphere(5, OJO_R)
@@ -119,7 +157,7 @@ for s, nombre in ((1, 'compuerta_d'), (-1, 'compuerta_i')):
     V, T = VS.mesh_field(compuerta(s), (cx - 13, piso + 2, cz - 13), (cx + 13, piso + 7, cz + 13), 0.25)
     guardar(nombre, V, T, METAL * 3, 0.0, 0.95, 0.25)
 
-# ---------------- collar y cables ----------------
+# ---------------- collar ----------------
 eje = np.array([0, 32, -210.0]); eje /= np.linalg.norm(eje)
 c0 = np.array([0, -43, -201.0])
 def collar(X, Y, Z):
@@ -134,37 +172,7 @@ r = np.linalg.norm(np.cross(V - c0, eje), axis=1); a = (V - c0) @ eje
 k = ((a < -4) & (a > -9)).astype(np.float32)                           # línea de luz entre los dos anillos
 guardar('collar', V, T, METAL[None] * 2.5 * (1 - k[:, None]) + LUZ[None] * k[:, None], 2.0 * k, 0.95 - 0.9 * k, 0.25)
 
-def tubo(P, r, lados=14):
-    P = np.asarray(P, float); n = len(P)
-    Tg = np.gradient(P, axis=0); Tg /= np.linalg.norm(Tg, axis=1, keepdims=True)
-    up = np.array([0, 0, 1.0]); Vs = []
-    for i in range(n):
-        a = np.cross(Tg[i], up); a = a / (np.linalg.norm(a) + 1e-9) if np.linalg.norm(a) > 1e-6 else np.array([1.0, 0, 0])
-        b = np.cross(Tg[i], a)
-        for j in range(lados):
-            th = 2 * math.pi * j / lados; Vs.append(P[i] + r * (math.cos(th) * a + math.sin(th) * b))
-    F = []
-    for i in range(n - 1):
-        for j in range(lados):
-            a0, a1 = i * lados + j, i * lados + (j + 1) % lados; b0, b1 = a0 + lados, a1 + lados
-            F += [[a0, b0, a1], [a1, b0, b1]]
-    Vs = np.array(Vs); c1 = len(Vs); Vs = np.vstack([Vs, P[0], P[-1]])
-    for j in range(lados):
-        F += [[c1, (j + 1) % lados, j], [c1 + 1, (n - 1) * lados + j, (n - 1) * lados + (j + 1) % lados]]
-    return Vs, np.array(F)
-
-def bezier(p0, p1, p2, p3, n=40):
-    t = np.linspace(0, 1, n)[:, None]
-    return (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3
-VV, TT, EE = [], [], []
-for s in (1, -1):
-    for k, (dy, dz, rr) in enumerate(((-6, -6, 4.2), (-16, 4, 3.4))):
-        P = bezier(np.array([s * 80, -70 + dy, -30 + dz]), np.array([s * 98, -92 + dy, -90]), np.array([s * 96, -86 + dy, -160]), np.array([s * 84, -72 + dy, -205 - 8 * k]))
-        v, t = tubo(P, rr); TT.append(t + sum(len(x) for x in VV)); VV.append(v)
-        u = np.linspace(0, 1, len(P)).repeat(14); EE.append(np.r_[((np.abs(u - 0.5) < 0.012) | (u < 0.03) | (u > 0.97)).astype(np.float32), 0, 0])
-V = np.vstack(VV); T = np.vstack(TT); e = np.concatenate(EE)
-guardar('cables', V, T, METAL[None] * 2 * (1 - e[:, None]) + LUZ[None] * e[:, None], 1.6 * e, 0.8, 0.35)
-
 json.dump({'piel': PIEL.tolist(), 'luz': LUZ.tolist(), 'brasa': BRASA.tolist(), 'nucleo': list(G1.NUCLEO), 'piso_nucleo': piso,
-           'ojos': {'hex': [31.6, OJO_Y, 0.8], 'otro': [-31.6, OJO_Y, 0.8], 'r': OJO_R}, 'collar': {'c': c0.tolist(), 'eje': eje.tolist()}},
+           'ojos': {'hex': [31.6, OJO_Y, 0.8], 'otro': [-31.6, OJO_Y, 0.8], 'r': OJO_R}, 'collar': {'c': c0.tolist(), 'eje': eje.tolist()},
+           'hombro': list(G1.HOMBRO), 'palma': G1.PALMA_C.tolist(), 'normal_palma': G1.U_MANO.tolist(), 'disuelve': '(z + 660) / 80 + (ruido − 0,5) · 1,4 > 0,5'},
           open(os.path.join(OUT, 'detalle.json'), 'w'), indent=1)
