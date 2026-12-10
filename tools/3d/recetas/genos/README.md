@@ -10,7 +10,7 @@ tuyo y se despieza al hacer clic. Requiere el entorno del taller (`tools/3d/setu
 
 **v5 (actual, g21–g23).** El cuerpo de g7 se reemplazó por el cuerpo militar de película (meñique → mano → brazo →
 torso y cabeza, más abajo); la v5 rehízo cabeza, cuello y proporciones con referencias (casco cerrado, cabeza chica,
-hombros y pecho pesados, brazos blindados): ~4.460 piezas, el mismo cuarto, el mismo formato `NPX3` y la misma web. Lo que
+hombros y pecho pesados, brazos blindados) y la v6 sumó mochila, abdomen en cheurón y rastas que no chocan: ~4.450 piezas, el mismo cuarto, el mismo formato `NPX3` y la misma web. Lo que
 sigue de la v3 vale para el cuarto, el formato y `GenosTaller.tsx`; el orden está en «El cuerpo (g21–g23)».
 
 ## v3: orden
@@ -239,6 +239,17 @@ Lecciones de la v5:
   (`BVHTree`) y levantarlo 0,35 mm.
 - Una máscara que sigue una superficie redonda se lee como un huevo; la agresividad sale de la planta (quilla, V) y de
   piezas separadas con juntas, no de la superficie.
+
+### v6: siguientes ciclos
+- Espalda: la columna se veía como un cierre → mochila de energía entre las escápulas (carcasa, tapa con rejilla, luz
+  vertical, tornillos); los cuatro mazos del techo salen de su lomo (las anclas `techo` ya no están en las escápulas) y
+  suben hacia atrás. Bajo la mochila, el espinazo en placas segmentadas.
+- Abdomen: la grilla de rectángulos se leía como una heladera → bandas en cheurón (`parche(..., v=16)` baja el borde
+  hacia el centro del frente) y una pelvis delantera que cierra el hueco sobre el cinturón.
+- Casco: cresta en seis aletas que crecen hacia la nuca, Δ ámbar en la ceja, tornillos en la ceja y el pico.
+- Rastas: con el giro de la web (±0,32 rad y ±0,3 de inclinación, pivote en el cuello) atravesaban la espalda hasta 87 mm.
+  `g24_rastas_check.py k.blend` (BVH del torso, distancia con signo de cada vértice de las rastas en los nueve extremos) → rastas rígidas
+  y cortas que caen hacia atrás por encima del yugo y la mochila: en el peor caso quedan a 28 mm.
 
 ## Historia: v1 y v2 (cuerpo de luz y la Forja)
 Genos como ser trascendente: un cuerpo de luz azul con costuras que brillan, una retícula celular bajo la piel, ojos de luz
