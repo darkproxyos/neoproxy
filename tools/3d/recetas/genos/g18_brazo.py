@@ -25,6 +25,7 @@ S = bpy.context.scene
 
 LB, LA, Y_MANO = 330.0, 300.0, 140.0        # hombro → codo, codo → centro de la muñeca, muñeca → origen de la mano
 ALTO = 560.0                                # centro del hombro sobre el piso del banco
+SIN_BANCO = os.environ.get('SIN_BANCO') == '1'  # para montarlo en el cuerpo (g21): sin banco y el mazo entra al torso
 X_COL, Y_COL = 150.0, -330.0               # columna del banco: detrás del hombro, del lado del cuerpo (+x)
 
 # ---------------- registro ----------------
@@ -447,7 +448,8 @@ def construir():
         c = vacio(f'act_{nom}_c', f'act_{nom}_ancla'); v = vacio(f'act_{nom}_v', f'act_{nom}_mani')
         k = c.constraints.new('DAMPED_TRACK'); k.target = b; k.track_axis = 'TRACK_Z'
         k = v.constraints.new('DAMPED_TRACK'); k.target = a; k.track_axis = 'TRACK_Z'
-    banco(); hombro(); brazo(); codo(); antebrazo(); muneca(); cilindros()
+    if not SIN_BANCO: banco()
+    hombro(); brazo(); codo(); antebrazo(); muneca(); cilindros()
     G.mallas(BRAZO)
     for p in BRAZO:
         if p['nombre'] not in G.MALLAS: continue
@@ -475,9 +477,9 @@ def construir():
     cable('mazo', [['mano', 0, -112, -1], ['mano', 0, -124, -1], ['muneca_x', 0, 0, 0], ['antebrazo', 0, 282, 2], ['antebrazo', 0, 250, 9], ['antebrazo', 0, 180, 9.5],
                    ['antebrazo', 0, 100, 9.5], ['antebrazo', 0, 64, 6], ['codo', 0, 30, 0], ['codo', -16, 4, 0], ['brazo', -40, LB, 0], ['brazo', -74, LB, 0], ['brazo', -84, LB - 16, 2],
                    ['brazo', -64, 284, 8], ['brazo', -50, 220, 10], ['brazo', -50, 150, 10], ['brazo', -48, 104, 14], ['hombro_x', -60, 74, 32], ['hombro_x', -100, 52, 26],
-                   ['hombro_x', -118, 16, 6], ['hombro', -110, 0, 0], ['hombro', 112, 0, 0], ['banco', 126, -2, ALTO - 10], ['banco', 140, -14, ALTO - 90], ['banco', 162, -36, ALTO - 210],
+                   ['hombro_x', -118, 16, 6], ['hombro', -110, 0, 0], ['hombro', 112, 0, 0]] + ([['hombro', 150, 0, 0]] if SIN_BANCO else [['banco', 126, -2, ALTO - 10], ['banco', 140, -14, ALTO - 90], ['banco', 162, -36, ALTO - 210],
                    ['banco', 172, -150, 210], ['banco', 160, -244, 64], ['banco', 140, -236, 28.4], ['banco', 40, -190, 28.4], ['banco', -70, -160, 28.4],
-                   ['banco', -110, -150, 4.2], ['banco', -300, -200, 4.2], ['banco', -700, -330, 4.2]], 4.2, 'trenzado', lados=24, muestras=420, tipo='mazo trenzado', orden=0.55, seccion='brazo')
+                   ['banco', -110, -150, 4.2], ['banco', -300, -200, 4.2], ['banco', -700, -330, 4.2]]), 4.2, 'trenzado', lados=24, muestras=420, tipo='mazo trenzado', orden=0.55, seccion='brazo')
     for s in (-1, 1):
         cable(f'potencia_{"m" if s > 0 else "l"}', [['mano', s * 12.5, -119.6, -8.5], ['mano', s * 11, -126, -6], ['muneca_x', s * 6, 0, -6], ['antebrazo', s * 6, 280, -3],
                                                    ['antebrazo', s * 5, 252, 1], ['antebrazo', s * 4, 240, 2]], 2.2, 'cable_negro', lados=14, muestras=80, tipo='cable de potencia', orden=0.6, seccion='muneca')
