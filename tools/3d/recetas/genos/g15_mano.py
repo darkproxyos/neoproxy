@@ -9,6 +9,8 @@ Ejes de la mano: dedos hacia +y, dorso +z, pulgar hacia +x: es la mano IZQUIERDA
 (g12) se diseñó con su lado radial en +x. La palma se construye como derecha (pulgar en −x) y al final se refleja
 entera; los dedos no se reflejan (sus calcos quedarían en espejo): se colocan con x y abducción invertidas. Así los
 textos, que corren hacia la punta, se leen derechos en las vistas de 3/4 desde el lado del pulgar. mm.
+Estilo (env ESTILO): 'militar' (por defecto: blindaje facetado, acero pavonado, costuras y emisor ámbar) o 'azul'.
+Es también un módulo: construir() arma la mano en la escena y devuelve sus marcos (lo usa el brazo, g18).
 uso: python g15_mano.py SALIDA.blend"""
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,9 +20,9 @@ import g12_menique as G
 from manifold3d import JoinType
 from g12_menique import circ, rect, poly, redondear, hull, en_x, en_y, en_z, torno, orientar, caja, cil, hexagono, tornillo_allen, tornillo_boton, arandela, octogono, concha, superficie
 rad = math.radians
-OUT = sys.argv[1]
 S = bpy.context.scene
-for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+ESTILO = os.environ.get('ESTILO', 'militar')
+AMBAR = (1.0, 0.36, 0.05)
 
 # ---------------- dedos ----------------
 DEDOS = [  # prefijo, nombre, escala, x del eje, y de la MCP, z, abducción de reposo (+ hacia el pulgar), código
@@ -148,17 +150,28 @@ def dorso():
         return Mp
     tras = av(tras, ((-26, -94), (26, -94), (-32, -79), (32, -79)), 'tras')
     pz('dorso_carpo', 'placa carpiana', tras, 'pintura', marco='dorso', bisel=0.25, seg=3, montaje=(0, -8, 20), orden=0.82)
-    # cuatro placas de metacarpo: tiras que convergen de los nudillos a la placa carpiana, con 1,6 mm de junta
+    # cuatro placas de metacarpo: tiras que convergen de los nudillos a la placa carpiana, con 1,6 mm de junta; la
+    # punta de cada una avanza en cheurón hacia su dedo (la cáscara se prolonga con la misma conicidad hasta y −33)
     fr = [-60.0, -23.85, 0.5, 24.15, 60.0]; tr_ = [-60.0, -17.0, 0.0, 17.0, 60.0]; g = 0.8
     def borde(i, y): f = (y - Y_C) / (-40.0 - Y_C); return tr_[i] + (fr[i] - tr_[i]) * f
-    c_nerv = c[:6] + (c[6] + 0.9,)
+    k7 = 7.0 / 57.0; c_ext = (c[0], -33.0, c[2], c[3] + (c[3] - c[2]) * k7, c[4], c[5] + (c[5] - c[4]) * k7, c[6])
+    sh_ext = concha(*c_ext, ang=80)
+    c_nerv = c_ext[:6] + (c[6] + 0.9,)
+    luz = concha(c_ext[0], c_ext[1], c_ext[2] - 1.0, c_ext[3] - 1.0, c_ext[4] - 1.0, c_ext[5] - 1.0, 0.5, ang=80)   # bajo las juntas
+    for i in (1, 2, 3):                                                          # costuras de luz entre placas
+        q = [(tr_[i] - 1.4, Y_C - 1.0), (tr_[i] + 1.4, Y_C - 1.0), (fr[i] + 1.4, -40.5), (fr[i] - 1.4, -40.5)]
+        pz(f'dorso_luz_{i}', 'costura de luz', luz ^ en_z(pol(q), -20, 50), 'luz_ambar', marco='dorso', bisel=0.0, montaje=(0, 0, 14), orden=0.8)
+    pz('dorso_luz_carpo', 'costura de luz', luz ^ caja((-60, Y_C - 1.6, -20), (60, Y_C + 0.8, 30)), 'luz_ambar', marco='dorso', bisel=0.0, montaje=(0, 0, 14), orden=0.8)
     for i, d in enumerate(DEDOS):
-        pts = [(tr_[i] + g, Y_C), (tr_[i + 1] - g, Y_C), (fr[i + 1] - g, -40.0), (fr[i] + g, -40.0)]
+        xd = d['x']; punta = -40.0 + (6.0 if 0 < i < 3 else 4.5)
+        pts = [(tr_[i] + g, Y_C), (tr_[i + 1] - g, Y_C), (fr[i + 1] - g, -40.0), (xd, punta), (fr[i] + g, -40.0)]
+        if i == 0: pts = [(tr_[i] + g, Y_C), (tr_[i + 1] - g, Y_C), (fr[i + 1] - g, -40.0), (xd, punta), (xd - 10.0, -40.0), (-60.0, -44.0)]
+        if i == 3: pts = [(tr_[i] + g, Y_C), (tr_[i + 1] - g, Y_C), (60.0, -44.0), (xd + 10.0, -40.0), (xd, punta), (fr[i] + g, -40.0)]
         tira = en_z(pol(pts), -20, 50)
-        pl = sh ^ tira
+        pl = sh_ext ^ tira
         xm = lambda y: (borde(i, y) + borde(i + 1, y)) / 2 if 0 < i < 3 else d['x'] * (y - Y_C) / (-40 - Y_C) + (-30.0 if i == 0 else 30.0) * (1 - (y - Y_C) / (-40 - Y_C))
         if d['pref'] != 'm_':                                                    # nervio central en relieve
-            ner = concha(*c_nerv, ang=80) ^ en_z(pol([(xm(Y_C + 4) - 1.6, Y_C + 4), (xm(Y_C + 4) + 1.6, Y_C + 4), (xm(-44) + 1.6, -44), (xm(-44) - 1.6, -44)]), -20, 50)
+            ner = concha(*c_nerv, ang=80) ^ en_z(pol([(xm(Y_C + 4) - 1.6, Y_C + 4), (xm(Y_C + 4) + 1.6, Y_C + 4), (xm(-40) + 1.6, -40), (d['x'], -37.0), (xm(-40) - 1.6, -40)]), -20, 50)
             pl = pl + ner
         if d['pref'] in ('i_', 'e_'):                                              # rejilla en las placas de los extremos
             for k in range(4):
@@ -255,19 +268,7 @@ def muneca():
         pz(f'conector_circ_{i}', 'conector circular', T(cuerpo.translate((x, -7.5, 0))), 'aluminio_oscuro', bisel=0.1, montaje=(0, -16, 0), orden=0.55)
         pz(f'conector_circ_{i}_tuerca', 'tuerca moleteada', T(tu.translate((x, -7.5, 0))), 'cromo', bisel=0.05, montaje=(0, -18, 0), orden=0.57)
 
-def cubiertas_dedos():
-    """tapa pintada sobre la carcasa de cada metacarpo, en el marco del dedo (se escala con él), con su número"""
-    for d in DEDOS:
-        c = (-23.6, -10.2, 9.0, 8.6, 7.4, 7.1, 0.9)
-        tp = concha(*c, ang=58) ^ caja((-12, -23.6, 3), (12, -10.2, 12))
-        tp = tp - caja((-0.5, -21.5, 3), (0.5, -12.5, 12))
-        PALMA.append(dict(nombre=f'{d["pref"]}tapa_metacarpo', tipo='tapa de metacarpo', M=tp, mat='pintura', marco=d['pref'] + 'base', bisel=0.2, seg=3, montaje=[0, 0, 12], orden=0.83, giro=0))
-        for i, (x, y) in enumerate(((-4.6, -21.8), (4.6, -21.8), (-4.4, -12.0), (4.4, -12.0))):
-            P, N = superficie(c, x, y)
-            PALMA.append(dict(nombre=f'{d["pref"]}tapa_tornillo_{i}', tipo='tornillo botón M1', M=orientar(tornillo_boton(1.0, 1.6), P, N), mat='tornillo', marco=d['pref'] + 'base', bisel=0.02, seg=2, montaje=list(N * 5), orden=0.98, giro=3))
-
 # ---------------- escena ----------------
-G.geometria(); G.materiales(); G.materiales_cables()
 def materiales_mano():
     def simple(n, col, met, rug, **kw):
         m = G.mat(n); b = m.node_tree.nodes['Principled BSDF']
@@ -277,7 +278,9 @@ def materiales_mano():
     simple('cobre', (0.85, 0.42, 0.25), 1.0, 0.22)
     simple('capacitor', (0.02, 0.05, 0.18), 0.0, 0.3, **{'Coat Weight': 0.6})
     simple('vidrio', (0.85, 0.92, 1.0), 0.0, 0.03, **{'Transmission Weight': 1.0, 'IOR': 1.5})
-    m, b = simple('luz_emisor', (0.25, 0.6, 1.0), 0.0, 0.2); b.inputs['Emission Color'].default_value = (0.25, 0.6, 1.0, 1); b.inputs['Emission Strength'].default_value = 14.0
+    ce = AMBAR if ESTILO == 'militar' else (0.25, 0.6, 1.0)
+    m, b = simple('luz_emisor', ce, 0.0, 0.2); b.inputs['Emission Color'].default_value = ce + (1,); b.inputs['Emission Strength'].default_value = 14.0
+    m, b = simple('luz_ambar', AMBAR, 0.0, 0.3); b.inputs['Emission Color'].default_value = AMBAR + (1,); b.inputs['Emission Strength'].default_value = 9.0
     # funda trenzada: tejido cruzado (dos familias de franjas helicoidales en u, v)
     m = G.mat('trenzado'); nt = m.node_tree; b = nt.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (0.02, 0.022, 0.026, 1); b.inputs['Roughness'].default_value = 0.45; b.inputs['Metallic'].default_value = 0.3
@@ -290,22 +293,12 @@ def materiales_mano():
         sn = nt.nodes.new('ShaderNodeMath'); sn.operation = 'SINE'; nt.links.new(k.outputs[0], sn.inputs[0]); hs.append(sn)
     mx = nt.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'; nt.links.new(hs[0].outputs[0], mx.inputs[0]); nt.links.new(hs[1].outputs[0], mx.inputs[1])
     bu = nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.5; bu.inputs['Distance'].default_value = 0.08; nt.links.new(mx.outputs[0], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], b.inputs['Normal'])
-materiales_mano()
-G.mallas()
-col = bpy.data.collections.new('mano'); S.collection.children.link(col)
-MAR = {}
+
+col = None; MAR = {}; DM = {}; CAB = []
 def vacio(nombre, padre=None, loc=(0, 0, 0), rot=(0, 0, 0)):
     e = bpy.data.objects.new(nombre, None); e.empty_display_size = 3; col.objects.link(e)
     if padre: e.parent = MAR[padre] if isinstance(padre, str) else padre
     e.location = loc; e.rotation_euler = tuple(rad(a) for a in rot); MAR[nombre] = e; return e
-vacio('mano'); vacio('dorso', 'mano', (0, 0, -1.5))
-DM = {}
-for d in DEDOS:
-    M = G.instanciar(d['pref'], d['s'], d['codigo'], col); M['base'].parent = MAR['mano']; M['base'].location = (SX * d['x'], d['y'], d['z'])
-    G.pose(M, 6, 10, 6, SX * d['abd']); DM[d['pref']] = M; MAR[d['pref'] + 'base'] = M['base']
-vacio('pulgar_cmc', 'mano'); MAR['pulgar_cmc'].matrix_basis = marco_pulgar(ESPEJO)
-M = G.instanciar(PULGAR['pref'], PULGAR['s'], PULGAR['codigo'], col); M['base'].parent = MAR['pulgar_cmc']; M['base'].location = (0, 0, 0)
-G.pose(M, 8, 14, 10, SX * 6); DM['p_'] = M; MAR['p_base'] = M['base']
 def soporte_pulgar():
     """soporte en ángulo del riel radial a la brida del pulgar: cuña maciza con alivianado y paso del mazo"""
     R = np.array(marco_pulgar())[:3, :]; s_ = PULGAR['s']
@@ -323,57 +316,83 @@ def soporte_pulgar():
         for z in (-4.6, -0.6):
             x = riel_x(y, -1) - 1.6
             pz(f'soporte_pulgar_tor_{j}{z:+.0f}', 'tornillo allen M1.6', orientar(tornillo_allen(1.4, 3.0), (x - 0.4, y, z), (-1, 0, 0)), 'tornillo', bisel=0.03, montaje=(-8, 0, 0), orden=0.94, giro=4)
-chasis(); electronica(); dorso(); palmar(); muneca(); soporte_pulgar()
-if ESPEJO:
-    for p in PALMA: p['M'] = p['M'].mirror((1, 0, 0)); p['montaje'][0] *= -1
-G.mallas(PALMA)
-for p in PALMA:
-    if p['nombre'] not in G.MALLAS: continue
-    ob = bpy.data.objects.new(p['nombre'], G.MALLAS[p['nombre']]); col.objects.link(ob); ob.parent = MAR[p['marco']]
-    ob['tipo'] = p['tipo']; ob['material'] = p['mat']; ob['orden'] = p['orden']; ob['giro'] = p['giro']; ob['montaje'] = p['montaje']; ob['dedo'] = 'palma' if not p['marco'].endswith('base') else p['marco'][:2]
-
 def calco_mano(nombre, txt, alto, neg, sub, x0, y0, ang, mat_):
     V, F = G.texto_2d(txt, alto, neg); V, F = G.subdividir(V, F, sub)
     me = G.malla_calco('palma_' + nombre, V, F, DORSO['id'], x0, y0, ang, alto=0.02); me.materials.append(G.mat(mat_))
     ob = bpy.data.objects.new('palma_' + nombre, me); col.objects.link(ob); ob.parent = MAR['dorso']
     ob['tipo'] = 'calco'; ob['orden'] = 0.99; ob['montaje'] = [0, 0, 10]; ob['dedo'] = 'palma'
-xi = -SX * 10.5                                                                  # centro de la placa de identificación
-calco_mano('calco_id_nombre', 'G∃NOS', 2.6, True, 2, xi - SX * 3.4, -57.5, 90, 'calco_oscuro')
-calco_mano('calco_id_modelo', 'NPX-G05 · MANO I', 0.78, False, 1, xi + SX * 0.6, -57.5, 90, 'calco_oscuro')
-calco_mano('calco_id_serie', 'SN 0001   0.01%', 0.7, False, 1, xi + SX * 2.6, -57.5, 90, 'calco_oscuro')
-calco_mano('calco_id_raya', '━━━━━━━━━━', 0.7, False, 1, xi + SX * 4.4, -57.5, 90, 'calco_naranja')
-S['espejo'] = SX
-
-# mazos trenzados: del conector trasero de cada dedo a la placa y de ahí a la muñeca; el grueso sale por atrás
-CAB = []
 def cable(nombre, ruta, r, mat_, lados=12, muestras=120, tipo='mazo trenzado', orden=0.5, dedo='palma'):
     me = bpy.data.meshes.new(nombre); ob = bpy.data.objects.new(nombre, me); col.objects.link(ob)
     ruta = [[m, SX * x if m in ('mano', 'dorso') else x, y, z] for m, x, y, z in ruta]
     ob['ruta'] = json.dumps(ruta); ob['seccion'] = [r, r]; ob['lados'] = lados; ob['muestras'] = muestras; ob['tipo'] = tipo; ob['orden'] = orden; ob['ref'] = [0, 0, 1]; ob['dedo'] = dedo
     me.materials.append(G.mat(mat_)); CAB.append(ob)
-for i, d in enumerate(DEDOS):
-    xc = np.linspace(-13.5, 13.5, 5)[i + 1]
-    cable(f'{d["pref"]}mazo_palma', [[d['pref'] + 'base', 0.0, -29.0, 0.8], [d['pref'] + 'base', 0.0, -33.0, 1.0], ['mano', d['x'], -46.0, 3.0],
-                                       ['mano', d['x'] * 0.7 + xc * 0.3, -58.0, 5.0], ['mano', xc, -78.0, 4.6], ['mano', xc, -82.6, 2.9]], 1.15, 'trenzado', orden=0.5, dedo=d['pref'])
-cable('p_mazo_palma', [['p_base', 0.0, -29.0, 0.8], ['p_base', 0.0, -34.0, 1.2], ['mano', -36.0, -92.0, 4.0], ['mano', -20.0, -88.0, 5.0], ['mano', -13.5, -84.0, 4.6], ['mano', -13.5, -82.6, 2.9]], 1.15, 'trenzado', orden=0.5, dedo='p_')
-cable('mazo_muneca', [['mano', 0.0, -84.0, 5.2], ['mano', 0.0, -94.0, 3.0], ['mano', 0.0, -104.0, -1.0], ['mano', 0.0, -122.0, -1.0], ['mano', 0.0, -140.0, -3.0],
-                      ['mano', 0.0, -158.0, -16.0], ['mano', 0.0, -168.0, -38.0], ['mano', 0.0, -182.0, -54.0], ['mano', 0.0, -210.0, -55.6], ['mano', 2.0, -420.0, -55.6]], 4.2, 'trenzado', lados=24, muestras=200, orden=0.45)
-for i, x in enumerate((-12.5, 12.5)):
-    cable(f'potencia_ext_{i}', [['mano', x, -119.6, -8.5], ['mano', x, -126.0, -8.5], ['mano', x * 1.1, -140.0, -14.0], ['mano', x * 1.25, -152.0, -32.0],
-                                ['mano', x * 1.35, -164.0, -55.0], ['mano', x * 1.5, -190.0, -57.6], ['mano', x * 1.8 + 3, -420.0, -57.6]], 2.2, 'cable_negro', lados=16, muestras=160, tipo='cable de potencia', orden=0.6)
-for lado in (-1, 1):                                                            # alimentación: barras → conectores circulares
-    cable(f'potencia_{"r" if lado < 0 else "c"}', [['mano', lado * 7.0, -94.0, 1.4], ['mano', lado * 8.0, -98.0, 0.0], ['mano', lado * 9.0, -102.0, -3.0], ['mano', lado * 12.5, -112.0, -8.5]], 0.9, 'cable_rojo' if lado < 0 else 'cable_negro', lados=10, orden=0.4)
-G.rehacer_cables(primera=True)
 
-# conteo
-n_dedo = sum(G.conteo().values())
-por_tipo = {}
-for k, v in G.conteo().items(): por_tipo[k] = por_tipo.get(k, 0) + v * 5
-for p in PALMA: por_tipo[p['tipo']] = por_tipo.get(p['tipo'], 0) + 1
-for c in CAB: por_tipo[c['tipo']] = por_tipo.get(c['tipo'], 0) + 1
-ncalcos = len([o for o in bpy.data.objects if o.get('tipo') == 'calco'])
-json.dump(dict(piezas=sum(por_tipo.values()), piezas_por_dedo=n_dedo, piezas_palma=len(PALMA) + len(CAB), calcos=ncalcos,
-               dedos={d['nombre']: dict(escala=d['s'], codigo=d['codigo']) for d in DEDOS + [PULGAR]},
-               por_tipo=dict(sorted(por_tipo.items(), key=lambda x: -x[1]))), open(os.path.splitext(OUT)[0] + '.json', 'w'), indent=1, ensure_ascii=False)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT))
-print('OK', sum(por_tipo.values()), 'piezas,', ncalcos, 'calcos')
+def construir(cables_sueltos=True):
+    """arma la mano en la escena actual. cables_sueltos: el mazo de la muñeca y los de potencia caen al piso (mano
+    sola); sin ellos, quien la monte (el brazo) sigue los cables desde los conectores. Devuelve los marcos."""
+    global col
+    G.ESTILO = ESTILO
+    if ESTILO == 'militar':
+        G.PINTURAS.update(pintura=(0.017, 0.018, 0.02), pintura_clara=(0.3, 0.31, 0.3), pintura_titanio=(0.12, 0.124, 0.128),
+                          pintura_b=((0.017, 0.018, 0.02), 6.0), pintura_titanio_b=((0.12, 0.124, 0.128), 6.0))   # _b: las del brazo
+    G.geometria(); G.materiales(); G.materiales_cables(); materiales_mano()
+    G.mallas()
+    col = bpy.data.collections.new('mano'); S.collection.children.link(col)
+    vacio('mano'); vacio('dorso', 'mano', (0, 0, -1.5))
+    for d in DEDOS:
+        M = G.instanciar(d['pref'], d['s'], d['codigo'], col); M['base'].parent = MAR['mano']; M['base'].location = (SX * d['x'], d['y'], d['z'])
+        G.pose(M, 6, 10, 6, SX * d['abd']); DM[d['pref']] = M; MAR[d['pref'] + 'base'] = M['base']
+    vacio('pulgar_cmc', 'mano'); MAR['pulgar_cmc'].matrix_basis = marco_pulgar(ESPEJO)
+    M = G.instanciar(PULGAR['pref'], PULGAR['s'], PULGAR['codigo'], col); M['base'].parent = MAR['pulgar_cmc']; M['base'].location = (0, 0, 0)
+    G.pose(M, 8, 14, 10, SX * 6); DM['p_'] = M; MAR['p_base'] = M['base']
+    chasis(); electronica(); dorso(); palmar(); muneca(); soporte_pulgar()
+    if ESPEJO:
+        for p in PALMA: p['M'] = p['M'].mirror((1, 0, 0)); p['montaje'][0] *= -1
+    G.mallas(PALMA)
+    for p in PALMA:
+        if p['nombre'] not in G.MALLAS: continue
+        ob = bpy.data.objects.new(p['nombre'], G.MALLAS[p['nombre']]); col.objects.link(ob); ob.parent = MAR[p['marco']]
+        ob['tipo'] = p['tipo']; ob['material'] = p['mat']; ob['orden'] = p['orden']; ob['giro'] = p['giro']; ob['montaje'] = p['montaje']; ob['dedo'] = 'palma' if not p['marco'].endswith('base') else p['marco'][:2]
+    xi = -SX * 10.5                                                              # centro de la placa de identificación
+    calco_mano('calco_id_nombre', 'G∃NOS', 2.6, True, 2, xi - SX * 3.4, -57.5, 90, 'calco_oscuro')
+    calco_mano('calco_id_modelo', 'NPX-G05 · MANO I', 0.78, False, 1, xi + SX * 0.6, -57.5, 90, 'calco_oscuro')
+    calco_mano('calco_id_serie', 'SN 0001   0.01%', 0.7, False, 1, xi + SX * 2.6, -57.5, 90, 'calco_oscuro')
+    calco_mano('calco_id_raya', '━━━━━━━━━━', 0.7, False, 1, xi + SX * 4.4, -57.5, 90, 'calco_naranja')
+    S['espejo'] = SX
+    # mazos trenzados: del conector trasero de cada dedo a la placa y de ahí a la muñeca
+    for i, d in enumerate(DEDOS):
+        xc = np.linspace(-13.5, 13.5, 5)[i + 1]
+        cable(f'{d["pref"]}mazo_palma', [[d['pref'] + 'base', 0.0, -29.0, 0.8], [d['pref'] + 'base', 0.0, -33.0, 1.0], ['mano', d['x'], -46.0, 3.0],
+                                           ['mano', d['x'] * 0.7 + xc * 0.3, -58.0, 5.0], ['mano', xc, -78.0, 4.6], ['mano', xc, -82.6, 2.9]], 1.15, 'trenzado', orden=0.5, dedo=d['pref'])
+    cable('p_mazo_palma', [['p_base', 0.0, -29.0, 0.8], ['p_base', 0.0, -34.0, 1.2], ['mano', -36.0, -92.0, 4.0], ['mano', -20.0, -88.0, 5.0], ['mano', -13.5, -84.0, 4.6], ['mano', -13.5, -82.6, 2.9]], 1.15, 'trenzado', orden=0.5, dedo='p_')
+    if cables_sueltos:
+        cable('mazo_muneca', [['mano', 0.0, -84.0, 5.2], ['mano', 0.0, -94.0, 3.0], ['mano', 0.0, -104.0, -1.0], ['mano', 0.0, -122.0, -1.0], ['mano', 0.0, -140.0, -3.0],
+                              ['mano', 0.0, -158.0, -16.0], ['mano', 0.0, -168.0, -38.0], ['mano', 0.0, -182.0, -54.0], ['mano', 0.0, -210.0, -55.6], ['mano', 2.0, -420.0, -55.6]], 4.2, 'trenzado', lados=24, muestras=200, orden=0.45)
+        for i, x in enumerate((-12.5, 12.5)):
+            cable(f'potencia_ext_{i}', [['mano', x, -119.6, -8.5], ['mano', x, -126.0, -8.5], ['mano', x * 1.1, -140.0, -14.0], ['mano', x * 1.25, -152.0, -32.0],
+                                        ['mano', x * 1.35, -164.0, -55.0], ['mano', x * 1.5, -190.0, -57.6], ['mano', x * 1.8 + 3, -420.0, -57.6]], 2.2, 'cable_negro', lados=16, muestras=160, tipo='cable de potencia', orden=0.6)
+    else:
+        cable('mazo_muneca', [['mano', 0.0, -84.0, 5.2], ['mano', 0.0, -94.0, 3.0], ['mano', 0.0, -104.0, -1.0], ['mano', 0.0, -112.0, -1.0]], 4.2, 'trenzado', lados=24, muestras=60, orden=0.45)
+    for lado in (-1, 1):                                                        # alimentación: barras → conectores circulares
+        cable(f'potencia_{"r" if lado < 0 else "c"}', [['mano', lado * 7.0, -94.0, 1.4], ['mano', lado * 8.0, -98.0, 0.0], ['mano', lado * 9.0, -102.0, -3.0], ['mano', lado * 12.5, -112.0, -8.5]], 0.9, 'cable_rojo' if lado < 0 else 'cable_negro', lados=10, orden=0.4)
+    return MAR
+
+def conteo():
+    por_tipo = {}
+    for k, v in G.conteo().items(): por_tipo[k] = por_tipo.get(k, 0) + v * 5
+    for p in PALMA: por_tipo[p['tipo']] = por_tipo.get(p['tipo'], 0) + 1
+    for c in CAB: por_tipo[c['tipo']] = por_tipo.get(c['tipo'], 0) + 1
+    return por_tipo
+
+if __name__ == '__main__':
+    OUT = sys.argv[1]
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+    construir()
+    G.rehacer_cables(primera=True)
+    por_tipo = conteo(); n_dedo = sum(G.conteo().values())
+    ncalcos = len([o for o in bpy.data.objects if o.get('tipo') == 'calco'])
+    json.dump(dict(piezas=sum(por_tipo.values()), piezas_por_dedo=n_dedo, piezas_palma=len(PALMA) + len(CAB), calcos=ncalcos, estilo=ESTILO,
+                   dedos={d['nombre']: dict(escala=d['s'], codigo=d['codigo']) for d in DEDOS + [PULGAR]},
+                   por_tipo=dict(sorted(por_tipo.items(), key=lambda x: -x[1]))), open(os.path.splitext(OUT)[0] + '.json', 'w'), indent=1, ensure_ascii=False)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT))
+    print('OK', sum(por_tipo.values()), 'piezas,', ncalcos, 'calcos')

@@ -20,6 +20,11 @@ from manifold3d import Manifold, CrossSection, JoinType
 
 S = bpy.context.scene
 rad = math.radians
+# estilo: 'azul' (el meñique original: cáscaras redondas, pintura azul acero con laca) o 'militar' (cáscaras y cúpulas
+# facetadas, acero pavonado casi negro satinado, LED ámbar). Se fija antes de geometria() y materiales().
+ESTILO = os.environ.get('ESTILO', 'azul')
+PINTURAS = {'pintura': (0.055, 0.07, 0.095), 'pintura_clara': (0.42, 0.44, 0.46)}
+def militar(): return ESTILO == 'militar'
 
 # ---------------- geometría (manifold3d) ----------------
 SEG = 40
@@ -347,7 +352,9 @@ def engranaje(r, dientes, m_alto):
 # ---------------- blindaje dorsal ----------------
 BLINDAJE = {}
 def concha(y0, y1, ax0, ax1, az0, az1, t, ang=65, n=96):
-    """cáscara elíptica de y0 a y1: semiejes interiores ax/az que se angostan linealmente; cubre ±ang desde +z"""
+    """cáscara elíptica de y0 a y1: semiejes interiores ax/az que se angostan linealmente; cubre ±ang desde +z.
+    En estilo militar, facetas de ~20°"""
+    if militar(): n = max(3, int(round(2 * ang / 20.0)) + 1)
     A = np.linspace(rad(90 - ang), rad(90 + ang), n)
     ext = [((ax0 + t) * math.cos(a), (az0 + t) * math.sin(a)) for a in A]
     inn = [(ax0 * math.cos(a), az0 * math.sin(a)) for a in A[::-1]]
@@ -422,7 +429,8 @@ def blindaje():
     BLINDAJE['p3_una'] = UNA
     tubo_ = concha(*c3, ang=70)
     ax, ay, az = UNA['ext']
-    cas = (Manifold.sphere(1.0, 128).scale((ax, ay, az)) - Manifold.sphere(1.0, 128).scale((ax - 0.9, ay - 0.9, az - 0.9))).translate((0, 12.0, 0))
+    k = 12 if militar() else 128
+    cas = (Manifold.sphere(1.0, k).scale((ax, ay, az)) - Manifold.sphere(1.0, k).scale((ax - 0.9, ay - 0.9, az - 0.9))).translate((0, 12.0, 0))
     cas = cas ^ caja((-8, 12.0, az * math.cos(rad(70)) * 0.98), (8, 30, 10))
     p3 = recortar_planta(tubo_, [(-7, 4.8), (-5.6, 3.8), (5.6, 3.8), (7, 4.8), (7, 12.2), (-7, 12.2)]) + cas
     p3 = p3 - caja((-0.55, 8.4, 2), (0.55, 13.2, 9))
@@ -437,7 +445,8 @@ def tornillo_cupula(k, semi, y):
 def cupula(semi, t, y0, y1, z0):
     """cúpula de nudillo: cáscara de elipsoide centrada en el eje, recortada en y0…y1 y por encima de z0"""
     ax, ay, az = semi
-    ext = Manifold.sphere(1.0, 96).scale((ax, ay, az)); inn = Manifold.sphere(1.0, 96).scale((ax - t, ay - t, az - t))
+    k = 10 if militar() else 96                                               # militar: cúpula facetada
+    ext = Manifold.sphere(1.0, k).scale((ax, ay, az)); inn = Manifold.sphere(1.0, k).scale((ax - t, ay - t, az - t))
     return (ext - inn) ^ caja((-ax - 1, y0, z0), (ax + 1, y1, az + 1))
 # ---------------- almohadillas ----------------
 def almohadilla(k, y0, y1, w, z0, grosor, pestanas):
@@ -648,6 +657,9 @@ def mallas(piezas=None):
         vieja = ob.data; bpy.data.objects.remove(ob); bpy.data.meshes.remove(vieja)
     for p, ob in tmp: MALLAS[p['nombre']].name = p['nombre']
 
+class _Escalado:
+    """envoltorio: deja usar tc.outputs['Object'] con la salida de un nodo de escala"""
+    def __init__(self, n): self.outputs = {'Object': n.outputs['Vector']}
 def materiales():
     def nodos(m):
         nt = m.node_tree; b = nt.nodes['Principled BSDF']; return nt, b
@@ -701,7 +713,7 @@ def materiales():
     tc = nuevo(nt, 'ShaderNodeTexCoord'); nz = nuevo(nt, 'ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 14; nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
     bu = nuevo(nt, 'ShaderNodeBump'); bu.inputs['Strength'].default_value = 0.25; bu.inputs['Distance'].default_value = 0.02; nt.links.new(nz.outputs['Fac'], bu.inputs['Height']); nt.links.new(bu.outputs['Normal'], b.inputs['Normal'])
     m, nt, b = simple('silicona', (0.8, 0.88, 1.0), 0.0, 0.18, **{'Transmission Weight': 0.88, 'IOR': 1.41})
-    for nombre, col, k in (('led_azul', (0.15, 0.5, 1.0), 3.5), ('led_verde', (0.3, 1.0, 0.45), 10.0)):
+    for nombre, col, k in (('led_azul', (1.0, 0.42, 0.06) if militar() else (0.15, 0.5, 1.0), 6.0 if militar() else 3.5), ('led_verde', (0.3, 1.0, 0.45), 10.0)):
         m, nt, b = simple(nombre, col, 0.0, 0.1, **{'Transmission Weight': 0.6})
         b.inputs['Emission Color'].default_value = lin(col); b.inputs['Emission Strength'].default_value = k
     # etiqueta del motor: franjas de peligro amarillo/negro
@@ -712,10 +724,16 @@ def materiales():
     nt.links.new(wv.outputs['Fac'], cr.inputs['Fac']); nt.links.new(cr.outputs['Color'], b.inputs['Base Color'])
     # pintura del blindaje: azul acero de Genos, laca, desgaste en los cantos (bisel del sombreador contra la normal
     # real), rayas finas, mugre en los rincones
-    for nombre, color in (('pintura', (0.055, 0.07, 0.095)), ('pintura_clara', (0.42, 0.44, 0.46))):
-        m, nt, b = simple(nombre, color, 0.0, 0.38)
-        b.inputs['Coat Weight'].default_value = 0.35; b.inputs['Coat Roughness'].default_value = 0.22
-        tc = mezcla_rugosa(nt, b, 0.36, 0.1, 1.1)
+    laca = 0.08 if militar() else 0.35                                          # militar: satinado, menos laca
+    for nombre, valor in PINTURAS.items():
+        # valor: color, o (color, escala): la escala agranda desgaste, rayas y manchas para piezas grandes (el brazo)
+        color, escala = (valor, 1.0) if len(valor) == 3 else valor
+        rp = 0.5 if militar() else 0.36                                          # militar: pavonado mate satinado
+        m, nt, b = simple(nombre, color, 0.0, rp)
+        b.inputs['Coat Weight'].default_value = laca; b.inputs['Coat Roughness'].default_value = 0.3 if militar() else 0.22
+        tc0 = mezcla_rugosa(nt, b, rp, 0.1, 1.1 / escala)
+        tc = nuevo(nt, 'ShaderNodeVectorMath', operation='SCALE'); tc.inputs['Scale'].default_value = 1.0 / escala
+        nt.links.new(tc0.outputs['Object'], tc.inputs[0]); tc = _Escalado(tc)
         atc = nuevo(nt, 'ShaderNodeAttribute'); atc.attribute_type = 'GEOMETRY'; atc.attribute_name = 'canto'
         canto = nuevo(nt, 'ShaderNodeMapRange'); canto.inputs['From Min'].default_value = 0.25; canto.inputs['From Max'].default_value = 0.9
         nt.links.new(atc.outputs['Fac'], canto.inputs['Value'])
@@ -744,7 +762,7 @@ def materiales():
         nt.links.new(des.outputs[0], pint.inputs['Factor'])
         mugre(nt, b, pint.outputs['Result'], 1.0, 0.7)
         nt.links.new(des.outputs[0], b.inputs['Metallic'])
-        cw = nuevo(nt, 'ShaderNodeMath', operation='SUBTRACT'); cw.inputs[0].default_value = 0.35; nt.links.new(des.outputs[0], cw.inputs[1]); cw.use_clamp = True
+        cw = nuevo(nt, 'ShaderNodeMath', operation='SUBTRACT'); cw.inputs[0].default_value = laca; nt.links.new(des.outputs[0], cw.inputs[1]); cw.use_clamp = True
         nt.links.new(cw.outputs[0], b.inputs['Coat Weight'])
 def materiales_cables():
 
