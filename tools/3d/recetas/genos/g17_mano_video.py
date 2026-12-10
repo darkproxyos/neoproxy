@@ -23,7 +23,8 @@ n = int(DUR * SR) + SR; L = np.zeros(n); R = np.zeros(n); r = np.random.default_
 
 def poner(sig, t, pan=0.0, g=1.0):
     i = int(t * SR)
-    if i >= n: return
+    if i < 0: sig = sig[-i:]; i = 0                                             # empieza antes del cuadro 0
+    if i >= n or len(sig) == 0: return
     j = min(n, i + len(sig)); sig = sig[:j - i] * g
     L[i:j] += sig * math.cos((pan + 1) * math.pi / 4); R[i:j] += sig * math.sin((pan + 1) * math.pi / 4)
 def clic(f0, tau=0.05):
