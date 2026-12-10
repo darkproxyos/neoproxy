@@ -124,6 +124,47 @@ resorte, cables y calcos con prefijo) que comparte esas mallas: la escena de ~1.
 - manifold3d sólo rellena polígonos antihorarios: `pol()` los orienta antes de extruir.
 - Una malla horneada por pieza, compartida por todas las instancias: cinco dedos cuestan lo mismo que uno.
 
+## El brazo (g18–g20): estilo militar
+Pedido: más agresivo y militar, con el lenguaje de Metal Gear Rising y del cyborg de One Punch Man. Se toma como
+dirección de arte, no como copia: placas angulares en capas con cantos gastados, hidráulica a la vista, costuras de luz
+ámbar, rejillas de calor, marcas de esténcil y franjas de peligro. La identidad sigue siendo NPX-G05 (sin marcas ni
+diseños de esas obras).
+
+- **Estilo** (`ESTILO=militar|azul`, militar por defecto en g15/g18): en g12 las cáscaras salen con facetas de ~20° y
+  las cúpulas y la uña son poliedros; pintura pavonada casi negra, satinada y casi sin laca; LED ámbar. En la mano las
+  placas de metacarpo terminan en cheurón hacia cada dedo y bajo cada junta hay una costura de luz ámbar; el emisor de
+  la palma pasa a ámbar. `PINTURAS` admite `(color, escala)`: las del brazo (`pintura_b`, `pintura_titanio_b`) agrandan
+  desgaste, rayas y manchas ×6 para que en placas de 200 mm no se vuelvan un granulado gris.
+- **g15 es módulo**: `construir(cables_sueltos)` arma la mano y devuelve sus marcos; montada en el brazo, el mazo de la
+  muñeca no cae al piso: sigue por el cardán.
+
+| paso | script | qué hace |
+|---|---|---|
+| modelo | `g18_brazo.py b.blend` | ~310 piezas + la mano (~1.900 en total). Banco de pruebas (placa con anclajes, columna con cartelas y franja de peligro detrás del hombro, pluma cajón). Hombro: placa de montaje, carcasa medial con nervios, motor lateral pintado con ranuras, corona dentada a la vista, tapa con anillo de luz y 16 tornillos, cubo, rodamientos, raíz del brazo, rodamiento de rotación; hombrera de sección facetada en cheurón con dos ranuras de luz, cresta, dos láminas con remaches, esténcil G∃NOS y franjas, dos escapes con brasa. Brazo: brida, viga del húmero alivianada, collar, deltoides, placas lateral (esténcil NPX-G05), medial, frontal (tapa la mitad alta de los bíceps) y posterior, músculos artificiales, bloque hidráulico, conductos de luz. Codo: horquilla, eje, dos tambores de motor de eje hueco con tapa, anillo de luz y prensaestopas, cubo, palancas de bíceps y del olécranon, espolón facetado. Antebrazo: rodamiento de pronación, brida, largueros que se angostan, mamparos, bomba y bloque hidráulico, intercambiador de calor (cobre, brasa, aletas, caños de calor) bajo una rejilla, caja de empalme, placa dorsal facetada con nervio, placas laterales. Muñeca: cardán hueco (anillo, horquillas, pernos con tapa). Cinco cilindros hidráulicos (dos bíceps, tríceps, dos de muñeca) apuntados con Damped Track, con collar, racor, vástago cromado y horquilla; mangueras, cables de potencia y el mazo trenzado que sube por el centro del cardán, cruza el codo por el eje hueco del motor, da la vuelta por fuera del brazo, entra al hombro por el eje del motor lateral y baja por el banco al piso |
+| fotos | `POSE=guardia g19_brazo_render.py b.blend f 40 1600 heroe,hombro,codo,antebrazo,muneca,mano,lateral` | estudio de g16 ×5 (energía ×25), piso que se vuelve satinado lejos; poses `guardia`, `canon` (palma al frente, emisor cargado y una luz ámbar delante), `recto`; `MODO=arcilla|alambre`, `DESPIECE=k` |
+| animación | `g19_brazo_render.py b.blend anim/c 16 1120 anim` | 12 s: se arma por secciones (banco → hombro → brazo → codo → antebrazo → muñeca → palma → dedos) → golpe → vuelve a la guardia → abre la mano, la palma al frente, el emisor carga y destella. Escribe `c_linea.json` con la llegada de cada pieza y los tiempos de cada evento |
+| video | `g20_brazo_video.py anim/ anim/c_linea.json PIEZAS brazo.mp4` | sonido desde esa línea de tiempo: golpes graves y lluvia de clics del ensamble, silbido hidráulico, golpe seco y eco del puñetazo, servos, zumbido de carga y estampido del destello; 1080p y rótulo |
+
+### Ciclos
+1. Arcilla: la columna del banco quedaba detrás del brazo y mandaba en el cuadro; la hombrera poliédrica con los dos
+   escapes hacia arriba se leía como una cabeza con orejas; el brazo superior, flaco al lado del hombro.
+2. Banco detrás del hombro con la pluma a lo largo de y; hombrera de sección facetada (como una placa de chapa) con
+   láminas debajo; escapes cortos, atrás y casi horizontales.
+3. Material: la pintura se veía gris y brillante y las rayas, pensadas para un dedo de 30 mm, granulaban las placas
+   grandes → más oscura, casi sin laca y con escala de textura por pintura. Antebrazo y brazo más anchos, placa frontal
+   sobre los bíceps, cuatro músculos por lado, hombrera en cheurón.
+4. La rejilla tapaba el intercambiador → lamas oscuras a 45° y brasa más fuerte; en la pose cañón, luz ámbar delante
+   de la palma.
+
+### Lecciones
+- `bpy.data.objects.new` puede fallar con `MemoryError: couldn't create BPy_rna object` con un nombre que acaba de
+  liberarse (los `_h_` del horneado): crear con otro nombre y renombrar (`objeto()` en g18).
+- Un `np.int64` dentro de una lista guardada como propiedad de objeto no queda como número: convertir a `float`.
+- Una cáscara extruida con escala distinta en x y z tuerce sus facetas; con escala uniforme quedan planas y se puede
+  calcular la faceta exacta para tornillos y calcos (`faceta()`).
+- Un cable que cruza una articulación por un punto de su eje no se estira al girarla: el mazo pasa por el eje hueco
+  del codo y del hombro.
+
 ## Historia: v1 y v2 (cuerpo de luz y la Forja)
 Genos como ser trascendente: un cuerpo de luz azul con costuras que brillan, una retícula celular bajo la piel, ojos de luz
 sin pupila (el derecho con el hexagrama) y el núcleo del pecho con el hexagrama y, detrás de dos compuertas, la brasa
