@@ -96,10 +96,10 @@ if emi: emi.inputs['Emission Strength'].default_value = float(env('EMISOR', 14.0
 
 def p(n, q_=(0, 0, 0)): return M[n].matrix_world @ Vector(q_)
 VIS = {   # azimut (0 = de frente, +y; 90 = desde su derecha, +x), elevación, objetivo, lente, distancia, foco
-    'frente': (0, 4, lambda: Vector((0, 0, -560)), 50, 4300, lambda: Vector((0, 130, -520))),
-    'tres4': (-34, 8, lambda: Vector((0, 0, -540)), 50, 4200, lambda: Vector((0, 120, -480))),
+    'frente': (0, 4, lambda: Vector((0, 0, -440)), 50, 3100, lambda: Vector((0, 130, -480))),
+    'tres4': (-34, 8, lambda: Vector((0, 0, -430)), 50, 3000, lambda: Vector((0, 120, -450))),
     'perfil': (-90, 3, lambda: Vector((0, 0, -560)), 50, 4300, lambda: Vector((0, 0, -500))),
-    'espalda': (180, 10, lambda: Vector((0, 0, -520)), 50, 4200, lambda: Vector((0, -110, -450))),
+    'espalda': (180, 10, lambda: Vector((0, 0, -430)), 50, 3000, lambda: Vector((0, -110, -420))),
     'heroe': (-24, -8, lambda: Vector((0, 0, -360)), 40, 2600, lambda: Vector((0, 60, -150))),
     'cara': (-18, 4, lambda: p('cabeza', (0, 160, 230)), 85, 900, lambda: p('cabeza', (0, 215, 230))),
     'perfil_cara': (-70, 6, lambda: p('cabeza', (-20, 120, 220)), 85, 950, lambda: p('cabeza', (-60, 160, 220))),
