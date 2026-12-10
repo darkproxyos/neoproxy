@@ -454,7 +454,7 @@ export default function GenosTaller({ config }: { config: AgentDomainConfig }) {
 
       // ---------- Genos: zonas colgadas de pivotes (torso fijo; brazos en el hombro; cabeza en la base del cuello) ----------
       const raiz = new B.TransformNode('genos', scene); raiz.position.set(0, H0, 0); raiz.scaling.setAll(EG)
-      const PIVOTE = new B.Vector3(0, -150, 45)
+      const PIVOTE = GD.cuello ? cv(GD.cuello) : new B.Vector3(0, -150, 45)              // base del cuello (v4: viene en el manifiesto)
       const HOMBRO_D = cv(GD.hombro), HOMBRO_I = new B.Vector3(-HOMBRO_D.x, HOMBRO_D.y, HOMBRO_D.z)
       const zonas: Record<string, { nodo: TN; piv: V3; mat: SM; centro: V3; n: number; lo: V3; hi: V3 }> = {}
       for (const [z, piv] of [['to', B.Vector3.Zero()], ['bd', HOMBRO_D], ['bi', HOMBRO_I], ['cb', PIVOTE]] as const) {
@@ -462,6 +462,7 @@ export default function GenosTaller({ config }: { config: AgentDomainConfig }) {
         zonas[z] = { nodo, piv, mat: matCuerpo('m_' + z), centro: B.Vector3.Zero(), n: 0, lo: new B.Vector3(1e9, 1e9, 1e9), hi: new B.Vector3(-1e9, -1e9, -1e9) }
       }
       const mOjo = matCuerpo('ojo', ['OJO']), mBrasa = matCuerpo('brasa')
+      const ABRE: number = GD.version >= 4 ? 30 : 13                                       // cuánto se corren las compuertas del pecho
       const nucleoL = cv(GD.nucleo), BRASA_L = new B.Vector3(nucleoL.x, nucleoL.y, -((GD.piso_nucleo as number) + 1.5))
       // llegadas: cuándo encaja cada pieza (para chispas y golpes) y dónde
       const llegadas: { t: number; z: string; c: V3 }[] = []
@@ -781,7 +782,7 @@ export default function GenosTaller({ config }: { config: AgentDomainConfig }) {
         st.ojos += (1 - st.ojos) * (1 - Math.exp(-dt * 1.2))
         // el pecho: compuertas, brasa, halo, chispas cálidas
         const ab = sst(0, 1, st.abre)
-        for (const [k, s] of [['g_compuerta_d', 1], ['g_compuerta_i', -1]] as const) g[k]?.position.set(s * 13 * ab, 0, -4 * ab)
+        for (const [k, s] of [['g_compuerta_d', 1], ['g_compuerta_i', -1]] as const) g[k]?.position.set(s * ABRE * ab, 0, -4 * ab)
         const fl = 0.85 + 0.15 * Math.sin(t * 9.0) * Math.sin(t * 5.3)
         const latido = 1 + 0.18 * Math.max(0, Math.sin(t * 7.2)) ** 8 + 0.1 * Math.max(0, Math.sin(t * 7.2 - 0.9)) ** 8
         mBrasa.setFloat('uEmis', 0.2 + 0.6 * ab * fl * latido)

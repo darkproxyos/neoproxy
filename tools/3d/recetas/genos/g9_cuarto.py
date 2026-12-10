@@ -11,7 +11,7 @@ import trimesh
 OUT, G7 = sys.argv[1], sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 9
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(SEED)
-EG, H0 = 0.0016, 2.75                  # escala del cuerpo (mm → m) y altura de los ojos
+EG, H0 = float(os.environ.get('EG', 0.0016)), 2.75   # escala del cuerpo (mm → m; v3 0,0016, v4 0,001) y altura de los ojos
 ALTO = 4.6                             # techo
 lin = lambda c: np.asarray(c, float) ** 2.2
 NEGRO = lin((0.05, 0.055, 0.06)); GRIS = lin((0.16, 0.17, 0.18)); GRAFITO = lin((0.09, 0.095, 0.1)); BEIGE = lin((0.55, 0.53, 0.47))
