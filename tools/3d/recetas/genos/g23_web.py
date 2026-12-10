@@ -32,7 +32,7 @@ def parte(nm, V, F, C, E, MT, R, X=None, K=None, piezas=None, UV=None):
 
 # ---------------- materiales → (color lineal, emisión 0–4, metal, rugosidad) ----------------
 PALETA = {'pintura': (0.017, 0.018, 0.02), 'pintura_b': (0.017, 0.018, 0.02), 'pintura_titanio': (0.12, 0.124, 0.128), 'pintura_titanio_b': (0.12, 0.124, 0.128),
-          'pintura_clara': (0.3, 0.31, 0.3)}
+          'pintura_clara': (0.3, 0.31, 0.3), 'pintura_hueso': (0.6, 0.575, 0.5)}
 def props(mat):
     if mat is None: return (0.3, 0.3, 0.3), 0.0, 0.5, 0.5
     n = mat.name.split('.')[0]; b = mat.node_tree.nodes.get('Principled BSDF') if mat.use_nodes else None
@@ -56,7 +56,8 @@ def zona_de(o):
         p = p.parent
     return 'to'
 ESPECIALES = {'cuerpo_nucleo_brasa': 'g_brasa', 'cuerpo_nucleo_compuerta_d': 'g_compuerta_d', 'cuerpo_nucleo_compuerta_i': 'g_compuerta_i',
-              'cabeza_ojo_hex_iris': 'g_ojo_hex', 'cabeza_ojo_hex_globo': 'g_ojo_hex'}
+              'cabeza_ojo_hex_iris': 'g_ojo_hex', 'cabeza_ojo_hex_globo': 'g_ojo_hex',                 # v4
+              'cabeza_visor': 'g_ojo_hex', 'cabeza_ojo_hex': 'g_ojo_hex', 'cabeza_ojo_lente_luz': 'g_ojo_hex'}    # v5: el visor late con los ojos
 ORDEN0 = {'to': (0.0, 0.55), 'bd': (0.25, 0.65), 'bi': (0.25, 0.65), 'cb': (0.4, 0.55)}   # inicio y tramo del ensamble por zona
 
 dg = bpy.context.evaluated_depsgraph_get()
@@ -65,6 +66,7 @@ n_obj = 0
 for o in bpy.data.objects:
     if o.type != 'MESH' or o.hide_render or not ('montaje' in o or 'ruta' in o): continue
     if o.name.startswith('mazo_techo'): continue
+    if o.get('material') == 'vidrio': continue                  # en la web el vidrio sería opaco y taparía el hexagrama y el emisor
     ev = o.evaluated_get(dg); me = ev.to_mesh()
     if len(me.polygons) == 0: ev.to_mesh_clear(); continue
     me.calc_loop_triangles()
