@@ -8,6 +8,10 @@ le salen de la espalda y de la nuca hasta un aro en el techo, en un cuarto cerra
 con texto, un escritorio con tres pantallas y cables por el piso y el techo. En la web se arma pieza por pieza delante
 tuyo y se despieza al hacer clic. Requiere el entorno del taller (`tools/3d/setup.sh`).
 
+**v4 (actual desde g21–g23).** El cuerpo de g7 se reemplazó por el cuerpo militar de película (meñique → mano → brazo →
+torso y cabeza, más abajo): ~4.350 piezas, el mismo cuarto, el mismo formato `NPX3` y la misma web. Lo que sigue de la v3
+vale para el cuarto, el formato y `GenosTaller.tsx`; el orden de la v4 está en «El cuerpo (g21–g23)».
+
 ## v3: orden
 | paso | script | qué hace |
 |---|---|---|
@@ -164,6 +168,49 @@ diseños de esas obras).
   calcular la faceta exacta para tornillos y calcos (`faceta()`).
 - Un cable que cruza una articulación por un punto de su eje no se estira al girarla: el mazo pasa por el eje hueco
   del codo y del hombro.
+
+## El cuerpo (g21–g23): torso, cabeza y la v4 de la web
+Pedido: seguir igual con el torso y la cabeza completos y reemplazar a Genos en su perfil. Mismo proceso que el meñique
+(piezas funcionales reales en CSG, arcilla → alambre → material → fotos) y mismo estilo que el brazo.
+
+- **Brazos**: el izquierdo es el de g18 sin banco (`SIN_BANCO=1`: el mazo trenzado termina adentro del hombro). g21 lo
+  agrega dos veces desde el .blend; el derecho cuelga de un vacío con escala (−1, 1, 1) y se le ocultan los esténciles
+  (se leerían al revés). Las rutas de los cables se renombran a los marcos de cada copia.
+- **Torso**: envolvente de secciones superelípticas por altura (ancho, frente, espalda; hombros a ±290 mm). Cada placa
+  es un parche de la envolvente: casco convexo de la grilla de afuera y la de la envolvente, menos el cono hacia el eje
+  → cáscara facetada con cantos radiales. El núcleo hexagrama (vaso, bisel, seis tornillos, vidrio, dos compuertas,
+  brasa) recorta su ventana en el pecho, el esternón, el abdomen y el casco interior.
+- **Cabeza**: la media cara sintética es el campo de g1 (malla canónica de MediaPipe) ×1,4, cacheado en
+  `cabeza_campos_v2.npz`; la media máscara facetada es esa misma piel reflejada, decimada a ~700 triángulos y partida en
+  paneles (frente, ceja, pómulo, quijada) con huecos para el ojo lente y la boca. El marco `cabeza` va ×1,12.
+- **Mazos**: cada enchufe de la espalda y de la nuca sale como tres cables gruesos; el JSON los expande a 24 anclas.
+
+| paso | script | qué hace |
+|---|---|---|
+| brazo | `SIN_BANCO=1 g18_brazo.py brazo_cuerpo.blend` | ~1.870 piezas, sin banco |
+| modelo | `g21_cuerpo.py brazo_cuerpo.blend k.blend` | ~360 piezas propias + los dos brazos (~4.350). Torso: columna de vértebras con discos, costillas, oblicuos (músculos), mamparos de los hombros, pectorales, esternón, pecho bajo, abdomen 4×2, collar, trapecios, flancos, escápulas con enchufes, lumbares, cadera, cintura en cuatro sectores, costuras ámbar, núcleo. Cuello: seis vértebras cervicales, cuatro cilindros, gola de tres anillos, mazos. Cabeza: piel y cráneo interior estriado, media máscara facetada, ojo hexagrama, ojo lente (cañón, anillo, iris, vidrio, órbita, tres tornillos), barra del pómulo, servo y cilindro de la mandíbula, mandíbula blindada, 14 dientes, módulo de oído, placas del cráneo (corona, sienes, nuca con enchufes, occipital), cresta y anillo del cuello. Mazos al techo y 28 cables que caen de la cintura. Escribe `k.json` (piezas, hombro, cuello, núcleo, ojos, poses, anclas) |
+| fotos | `g22_cuerpo_render.py k.blend f 96 1600 heroe,cara,pecho,frente,tres4,perfil_cara,espalda` | estudio de g19 llevado a ~2 m (×8); poses `ofrece` (la de la web), `cuelga`, `guardia`, `canon`; `CABEZA=yaw,pitch`, `MODO=arcilla\|alambre`, `DESPIECE=k` |
+| cuarto | `EG=0.001 g9_cuarto.py q4 m4` | el mismo cuarto con este cuerpo (×0,001: los ojos siguen a 2,75 m); `m4/mecanico.json` es `{"anclas": k.json.anclas}` |
+| web | `g23_web.py k.blend q4 web4` | `NPX3` v4: zona por ancestro (`raiz_brazo_d` → bd, `raiz_brazo_i` → bi, `cabeza` → cb, el resto to); brasa, compuertas y ojo hexagrama como partes `g_*`; decimado por zona (`T_TO` 240k, `T_BRAZO` 210k cada uno, `T_CB` 110k triángulos): ~4.290 piezas, 5,8 MB comprimido; `MEDIR` sólo cuenta. El manifiesto suma `cuello` (pivote de la cabeza), `palma` y `normal_palma` (de dónde salen las chispas) y `version: 4` |
+
+En `GenosTaller.tsx` la v4 sólo cambió dos cosas: el pivote de la cabeza sale de `genos.cuello` y las compuertas del
+pecho se corren 30 mm (13 en la v3). La escala del cuerpo ya venía del cuarto (`escala_cuerpo`).
+
+### Ciclos
+1. Arcilla: torso angosto de títere al lado de los hombros del brazo → envolvente más ancha, hombros a ±290.
+2. Placas del cráneo como cajas que flotaban → parches ajustados al elipsoide, más delgadas; estrías más finas.
+3. Media máscara de cascos convexos (cuadrada) → la piel reflejada, decimada y partida en paneles. Mazos flacos → tres
+   cables gruesos por enchufe. Cabeza chica para el cuerpo → ×1,12.
+4. El núcleo se veía apagado: el casco interior tapaba la ventana → recortarla también ahí.
+5. Web: el cuerpo se veía plateado → el desgaste de cantos horneado por vértice aclaraba placas enteras (pocas caras por
+   placa); se sacó.
+
+### Lecciones
+- `bpy.data.libraries.load`: pasarle a `dst.objects` una copia (`list(nombres)`); Blender reemplaza la lista en el
+  lugar por los objetos y la lista original deja de tener nombres.
+- El desgaste por vértice sólo funciona con mallas densas; en la web, sin él.
+- Un brazo reflejado con un vacío de escala negativa conserva el rig y los cables; lo único que hay que tocar son los
+  textos.
 
 ## Historia: v1 y v2 (cuerpo de luz y la Forja)
 Genos como ser trascendente: un cuerpo de luz azul con costuras que brillan, una retícula celular bajo la piel, ojos de luz
