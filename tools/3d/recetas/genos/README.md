@@ -8,9 +8,10 @@ le salen de la espalda y de la nuca hasta un aro en el techo, en un cuarto cerra
 con texto, un escritorio con tres pantallas y cables por el piso y el techo. En la web se arma pieza por pieza delante
 tuyo y se despieza al hacer clic. Requiere el entorno del taller (`tools/3d/setup.sh`).
 
-**v4 (actual desde g21–g23).** El cuerpo de g7 se reemplazó por el cuerpo militar de película (meñique → mano → brazo →
-torso y cabeza, más abajo): ~4.350 piezas, el mismo cuarto, el mismo formato `NPX3` y la misma web. Lo que sigue de la v3
-vale para el cuarto, el formato y `GenosTaller.tsx`; el orden de la v4 está en «El cuerpo (g21–g23)».
+**v5 (actual, g21–g23).** El cuerpo de g7 se reemplazó por el cuerpo militar de película (meñique → mano → brazo →
+torso y cabeza, más abajo); la v5 rehízo cabeza, cuello y proporciones con referencias (casco cerrado, cabeza chica,
+hombros y pecho pesados, brazos blindados): ~4.460 piezas, el mismo cuarto, el mismo formato `NPX3` y la misma web. Lo que
+sigue de la v3 vale para el cuarto, el formato y `GenosTaller.tsx`; el orden está en «El cuerpo (g21–g23)».
 
 ## v3: orden
 | paso | script | qué hace |
@@ -188,10 +189,10 @@ Pedido: seguir igual con el torso y la cabeza completos y reemplazar a Genos en 
 | paso | script | qué hace |
 |---|---|---|
 | brazo | `SIN_BANCO=1 g18_brazo.py brazo_cuerpo.blend` | ~1.870 piezas, sin banco |
-| modelo | `g21_cuerpo.py brazo_cuerpo.blend k.blend` | ~360 piezas propias + los dos brazos (~4.350). Torso: columna de vértebras con discos, costillas, oblicuos (músculos), mamparos de los hombros, pectorales, esternón, pecho bajo, abdomen 4×2, collar, trapecios, flancos, escápulas con enchufes, lumbares, cadera, cintura en cuatro sectores, costuras ámbar, núcleo. Cuello: seis vértebras cervicales, cuatro cilindros, gola de tres anillos, mazos. Cabeza: piel y cráneo interior estriado, media máscara facetada, ojo hexagrama, ojo lente (cañón, anillo, iris, vidrio, órbita, tres tornillos), barra del pómulo, servo y cilindro de la mandíbula, mandíbula blindada, 14 dientes, módulo de oído, placas del cráneo (corona, sienes, nuca con enchufes, occipital), cresta y anillo del cuello. Mazos al techo y 28 cables que caen de la cintura. Escribe `k.json` (piezas, hombro, cuello, núcleo, ojos, poses, anclas) |
-| fotos | `g22_cuerpo_render.py k.blend f 96 1600 heroe,cara,pecho,frente,tres4,perfil_cara,espalda` | estudio de g19 llevado a ~2 m (×8); poses `ofrece` (la de la web), `cuelga`, `guardia`, `canon`; `CABEZA=yaw,pitch`, `MODO=arcilla\|alambre`, `DESPIECE=k` |
-| cuarto | `EG=0.001 g9_cuarto.py q4 m4` | el mismo cuarto con este cuerpo (×0,001: los ojos siguen a 2,75 m); `m4/mecanico.json` es `{"anclas": k.json.anclas}` |
-| web | `g23_web.py k.blend q4 web4` | `NPX3` v4: zona por ancestro (`raiz_brazo_d` → bd, `raiz_brazo_i` → bi, `cabeza` → cb, el resto to); brasa, compuertas y ojo hexagrama como partes `g_*`; decimado por zona (`T_TO` 240k, `T_BRAZO` 210k cada uno, `T_CB` 110k triángulos): ~4.290 piezas, 5,8 MB comprimido; `MEDIR` sólo cuenta. El manifiesto suma `cuello` (pivote de la cabeza), `palma` y `normal_palma` (de dónde salen las chispas) y `version: 4` |
+| modelo | `g21_cuerpo.py brazo_cuerpo.blend k.blend` | v5: ~470 piezas propias + los dos brazos (~4.460), pose `cuelga` (`POSE_CUERPO`). Casco: cráneo oscuro por placas (corona, frontal, sienes, nuca, occipital, quijadas) sobre un núcleo, cresta, ceja color hueso en V con quilla, visor hundido con banda ámbar en V, iris hexagrama (ojo derecho) y pupila, pico de cuatro placas hueso (dos niveles, ranuras), mentón oscuro con rejilla, articulación de la mandíbula con cilindro, ventilaciones, sensor redondo con antena (derecha), óptica lateral (izquierda), 12 rastas de cable con enchufe y casquillos, dos enchufes de los mazos del techo. Cuello: columna con anillos, gola de tres anillos sobre el yugo, cuatro cilindros, dos mangueras al mentón, mazo de la nuca. Torso: envolvente con quilla, yugo de tres placas por lado con juntas de luz, pecho en dos capas, esternón, abdomen central saliente, costados hundidos, flancos, escápulas, lumbares, cadera, cinturón con cuatro cartucheras y hebilla, mangueras con abrazaderas, columna, costillas, mamparos, núcleo. Brazos: brazales del húmero (frente, lado, atrás) y del antebrazo, guardas del hombro. Calcos proyectados (05, G05, Δ, NPX, código de barras, franjas). Seis mazos de cinco cables en la cintura. Escribe `k.json` |
+| fotos | `g22_cuerpo_render.py k.blend f 96 1600 heroe,cara,pecho,frente,tres4,perfil_cara,espalda` | estudio de g19 llevado a ~2 m (×8); poses `cuelga` (la de la web), `ofrece`, `guardia`, `canon`; `CABEZA=yaw,pitch` (por defecto 0,−6: la cabeza un poco baja), `MODO=arcilla\|alambre`, `DESPIECE=k` |
+| cuarto | `EG=0.001 g9_cuarto.py q5 m5` | el mismo cuarto con este cuerpo (×0,001: los ojos siguen a 2,75 m); `m5/mecanico.json` es `{"anclas": k.json.anclas}` |
+| web | `g23_web.py k.blend q4 web4` | `NPX3` v4: zona por ancestro (`raiz_brazo_d` → bd, `raiz_brazo_i` → bi, `cabeza` → cb, el resto to); brasa, compuertas y visor (con el iris) como partes `g_*` (el visor late cuando fabrica); el vidrio no se exporta (opaco taparía el hexagrama); decimado por zona (`T_TO` 240k, `T_BRAZO` 210k cada uno, `T_CB` 110k triángulos): v5 ~4.400 piezas, 5,4 MB comprimido; `MEDIR` sólo cuenta. El manifiesto suma `cuello` (pivote de la cabeza), `palma` y `normal_palma` (de dónde salen las chispas) y `version: 4` |
 
 En `GenosTaller.tsx` la v4 sólo cambió dos cosas: el pivote de la cabeza sale de `genos.cuello` y las compuertas del
 pecho se corren 30 mm (13 en la v3). La escala del cuerpo ya venía del cuarto (`escala_cuerpo`).
@@ -211,6 +212,33 @@ pecho se corren 30 mm (13 en la v3). La escala del cuerpo ya venía del cuarto (
 - El desgaste por vértice sólo funciona con mallas densas; en la web, sin él.
 - Un brazo reflejado con un vacío de escala negativa conserva el rig y los cables; lo único que hay que tocar son los
   textos.
+
+### v5: rediseño con referencias
+Crítica: «el concepto va bien pero el diseño es pésimo, casi ridículo, con ese rostro y proporciones», con cinco
+referencias de cyborgs militares (casco cerrado con visor, cables como rastas, hombros masivos, estarcidos). Se toman como
+dirección de arte, no se copian: sin sus marcas, números ni logotipos; los estarcidos son de Genos (05, G05, NPX, Δ).
+- La media cara de maniquí y la máscara facetada (papel arrugado) → casco cerrado. Primero, una máscara convexa que
+  seguía el cráneo: un huevo blanco con una ranura. Después, piezas macizas definidas por su planta: ceja pesada en V con
+  quilla, visor hundido, pico angosto de cuatro placas, mentón oscuro, articulación de la mandíbula; corona oscura, así el
+  hueso queda sólo en la cara.
+- Cabeza enorme (×1,4 y ×1,12) sobre un cuello largo y flaco → casco de ~170 × 250 mm, torso 40 mm más alto, cuello corto
+  con gola a la vista sobre el yugo.
+- Torso barril con los motores del hombro como orejeras → yugo de tres placas que sube del hombro al cuello, quilla en el
+  esternón, pecho en dos capas, cintura más angosta, abdomen central saliente con los costados hundidos, guardas del
+  hombro delante y detrás de los motores.
+- Brazos esqueléticos al lado del torso → brazales del húmero y del antebrazo (en los marcos de cada copia del brazo).
+- La cruz de luz del abdomen y la falda de cables de colores → luz sólo en el visor, el núcleo, las juntas del yugo y la
+  hebilla; mazos de cables negros con alguno ámbar.
+- Pose: colgado con los brazos caídos y las manos a medio cerrar (`cuelga`); la cabeza un poco baja en las fotos.
+
+Lecciones de la v5:
+- `CrossSection` de manifold3d con el polígono en sentido horario queda vacío (regla de relleno positiva): el visor no
+  cortaba nada. Los polígonos, antihorarios.
+- Para quien lo mira de frente, la derecha de la pantalla es −x: los calcos se orientan con eso (si no, salen al revés).
+- Un calco plano sobre placas facetadas flota en las aristas: proyectar cada vértice sobre la pieza con un rayo
+  (`BVHTree`) y levantarlo 0,35 mm.
+- Una máscara que sigue una superficie redonda se lee como un huevo; la agresividad sale de la planta (quilla, V) y de
+  piezas separadas con juntas, no de la superficie.
 
 ## Historia: v1 y v2 (cuerpo de luz y la Forja)
 Genos como ser trascendente: un cuerpo de luz azul con costuras que brillan, una retícula celular bajo la piel, ojos de luz
