@@ -10,7 +10,8 @@ v5 (después de las referencias: casco cerrado, cabeza chica, hombros y pecho pe
 - Cuello: corto y grueso: columna, gola de tres anillos facetados, cilindros, dos mangueras al mentón y el mazo de la nuca.
 - Torso: envolvente de secciones superelípticas con quilla en el esternón (pecho en V); hombros a la altura del cuello
   con un yugo de tres placas a cada lado que sube del hombro al cuello (juntas con luz). Placas facetadas (parches de la
-  envolvente), pectorales en dos capas, abdomen en bandas, costados, escápulas con los enchufes de los mazos, lumbares,
+  envolvente), pectorales en dos capas, abdomen en bandas en cheurón, costados, escápulas, mochila de energía con los
+  enchufes de los mazos del techo, espinazo segmentado, lumbares,
   cinturón con cartucheras y hebilla, mangueras por los costados, columna, costillas, mamparos donde atornillan los
   brazos, núcleo hexagrama con bisel, vidrio, compuertas y brasa. Calcos: 05, NPX-G05, Δ, código de barras, franjas.
 Ejes: x derecha, y adelante, z arriba, mm; los ojos en z = 0 (como la v3, así la web lo cuelga igual).
@@ -109,11 +110,12 @@ def normal_env(th_deg, z):
     e = 0.5; p = env(th_deg, z); a = env(th_deg + e, z) - env(th_deg - e, z); b = env(th_deg, z + 2) - env(th_deg, z - 2)
     n = np.cross(a, b); n /= np.linalg.norm(n)
     return n if np.dot(n, [p[0], p[1], 0]) > 0 else -n
-def parche(t0, t1, z0, z1, esp=5.0, sobre=1.0, nt=4, nz=3, gap=2.0):
-    """placa facetada sobre la envolvente: θ en grados (0 = +x, 90 = frente), z de abajo hacia arriba"""
+def cheuron(t, v): return v * max(0.0, 1 - abs(t - 90) / 34)                               # caída hacia el centro del frente
+def parche(t0, t1, z0, z1, esp=5.0, sobre=1.0, nt=4, nz=3, gap=2.0, v=0.0):
+    """placa facetada sobre la envolvente: θ en grados (0 = +x, 90 = frente), z de abajo hacia arriba; v: cheurón (baja v mm al centro)"""
     rm = radio(rad((t0 + t1) / 2), (z0 + z1) / 2); dg = math.degrees(gap / 2 / rm)
     ts = np.linspace(t0 + dg, t1 - dg, nt); zs = np.linspace(z0 + gap / 2, z1 - gap / 2, nz)
-    fuera = np.array([env(t, z, sobre + esp) for t in ts for z in zs]); dentro = np.array([env(t, z, sobre) for t in ts for z in zs])
+    fuera = np.array([env(t, z - cheuron(t, v), sobre + esp) for t in ts for z in zs]); dentro = np.array([env(t, z - cheuron(t, v), sobre) for t in ts for z in zs])
     eje = np.array([[0, 0, zs[0] - 5], [0, 0, zs[-1] + 5]])
     return Manifold.hull_points(np.r_[fuera, dentro]) - Manifold.hull_points(np.r_[dentro, eje])
 def tornillos_parche(nombre, t0, t1, z0, z1, esp=5.0, sobre=1.0, d=4.0, marco='torso', orden=0.96, m=0.18):
@@ -162,6 +164,7 @@ def torso():
     for i, (z1, z0) in enumerate(((-560, -610), (-614, -664), (-668, -718), (-722, -772))):
         m_ = 'pintura_b' if i % 2 == 0 else 'pintura_titanio_b'
         PL += [(f'abdomen_{i}_d', 56 + i * 3, 88, z0, z1, m_, 10, 1), (f'abdomen_{i}_i', 92, 124 - i * 3, z0, z1, m_, 10, 1)]
+    PL += [('pelvis_d', 62, 88, -826, -778, 'pintura_titanio_b', 9, 1), ('pelvis_i', 92, 118, -826, -778, 'pintura_titanio_b', 9, 1)]
     PL += [('costado_alto_d', 18, 54, -664, -560, 'pintura_b', 6, -1), ('costado_alto_i', 126, 162, -664, -560, 'pintura_b', 6, -1),
            ('costado_bajo_d', 16, 58, -772, -668, 'pintura_b', 6, -1), ('costado_bajo_i', 122, 164, -772, -668, 'pintura_b', 6, -1),
            ('trapecio_d', 274, 338, -312, -256, 'pintura_b', 6, 1), ('trapecio_i', 202, 266, -312, -256, 'pintura_b', 6, 1),
@@ -173,22 +176,17 @@ def torso():
     for i, q in enumerate((0, 90, 180, 270)):                                            # cinturón en cuatro sectores
         PL.append((f'cinturon_{i}', q - 44, q + 44, -884, -830, 'pintura_titanio_b' if i % 2 else 'pintura_b', 11, 1))
     for nom, t0, t1, z0, z1, m_, e, so in PL:
-        pl = parche(t0, t1, z0, z1, esp=e, sobre=so, nt=6 if t1 - t0 > 50 else 4, nz=4 if z1 - z0 > 120 else 3)
+        v = 16.0 if nom.startswith(('abdomen', 'pelvis')) else 0.0
+        pl = parche(t0, t1, z0, z1, esp=e, sobre=so, nt=6 if t1 - t0 > 50 else 4, nz=4 if z1 - z0 > 120 else 3, v=v)
         if nom.startswith(('pecho', 'esternon', 'pectoral')): pl = pl - ventana
-        if nom.startswith('escapula'):                                                     # enchufes de los mazos del techo
-            for j in range(2):
-                tc = (t0 + (t1 - t0) * (0.18 + 0.24 * j)) if t0 > 270 else (t1 - (t1 - t0) * (0.18 + 0.24 * j)); p = env(tc, -352.0, 1 + e); n = normal_env(tc, -352.0)
-                pl = pl - orientar(Manifold.cylinder(30, 11, 11, 32).translate((0, 0, -15)), p, n)
         PIEZAS_M[nom] = pl
         pz(nom, 'placa de blindaje', pl, m_, bisel=1.0, seg=3, montaje=tuple(normal_env((t0 + t1) / 2, (z0 + z1) / 2) * 60), orden=0.7 + 0.002 * len(nom))
-        if not nom.startswith(('cinturon', 'esternon')): tornillos_parche(nom, t0, t1, z0, z1, esp=e, sobre=so)
-    # enchufes de los mazos de la espalda
-    for s, (t0, t1) in ((1, (276, 336)), (-1, (204, 264))):
-        for j in range(2):
-            tc = (t0 + (t1 - t0) * (0.18 + 0.24 * j)) if t0 > 270 else (t1 - (t1 - t0) * (0.18 + 0.24 * j)); p = env(tc, -352.0, 9.0); n = normal_env(tc, -352.0)
-            en = torno([(0, -14), (10, -14), (10, -2), (13, 0), (13, 6), (10.5, 8), (8, 8), (8, 2), (0, 2)], 32)
-            pz(f'enchufe_{"d" if s > 0 else "i"}_{j}', 'enchufe del mazo', orientar(en, p, n), 'cromo', bisel=0.3, montaje=tuple(n * 30), orden=0.82)
-            ANCLAS.append([list(np.round(p + n * 6, 1)), list(np.round(un(n * 0.3 + np.array([0, 0, 1.0])), 3)), 5.5, 'techo'])
+        if not nom.startswith(('cinturon', 'esternon')) and not v: tornillos_parche(nom, t0, t1, z0, z1, esp=e, sobre=so)
+    # espinazo: placas segmentadas sobre la columna, bajo la mochila
+    for k, (z0, z1) in enumerate(((-664, -616), (-716, -668), (-768, -720), (-820, -772))):
+        pl = parche(262, 278, z0, z1, esp=11, sobre=1, nt=3, nz=2)
+        pz(f'espinazo_{k}', 'placa del espinazo', pl, 'pintura_titanio_b', bisel=1.0, seg=3, montaje=(0, -50, 0), orden=0.76)
+    mochila()
     yugo()
     # mangueras por los costados del pecho, del yugo al cinturón, con abrazaderas
     for s in (1, -1):
@@ -209,6 +207,29 @@ def torso():
     hb = orientar(caja((-40, -24, 0), (40, 24, 12)), p, n); PIEZAS_M['hebilla'] = hb
     pz('hebilla', 'hebilla', hb, 'pintura_titanio_b', bisel=1.0, seg=3, montaje=tuple(n * 50), orden=0.94)
     pz('hebilla_luz', 'luz de la hebilla', orientar(caja((-22, -2, 12), (22, 2, 12.6)), p, n), 'luz_ambar', bisel=0.0, montaje=tuple(n * 52), orden=0.95)
+
+def mochila():
+    """la mochila de energía entre las escápulas: de su lomo salen los mazos que lo cuelgan del techo"""
+    P = espejo([(82, -214, -372), (90, -214, -584), (98, -186, -340), (98, -196, -606), (102, -128, -336), (102, -128, -610)])
+    M = Manifold.hull_points(P); PIEZAS_M['mochila'] = M
+    pz('mochila', 'mochila de energía', M, 'pintura_b', bisel=1.6, seg=3, montaje=(0, -70, 0), orden=0.8)
+    T = espejo([(70, -214, -392), (76, -214, -566), (66, -221, -398), (72, -221, -560)])
+    tapa = Manifold.hull_points(T)
+    for j in range(6):
+        for sx in (1, -1): tapa = tapa - caja((sx * 18 if sx > 0 else -60, -240, -548 + j * 13), (60 if sx > 0 else -18, -200, -543 + j * 13))
+    tapa = tapa - caja((-3, -240, -536), (3, -200, -416)); PIEZAS_M['mochila_tapa'] = tapa
+    pz('mochila_tapa', 'tapa de la mochila', tapa, 'pintura_titanio_b', bisel=1.0, seg=3, montaje=(0, -90, 0), orden=0.85)
+    pz('mochila_luz', 'luz de la mochila', caja((-2.4, -215.2, -534), (2.4, -214.2, -418)), 'luz_ambar', bisel=0.0, montaje=(0, -86, 0), orden=0.84)
+    for k, (x, z) in enumerate(((60, -404), (-60, -404), (64, -556), (-64, -556))):
+        h = impacto(tapa, (x, -400, z), (0, 1, 0))
+        if h is not None: pz(f'mochila_tornillo_{k}', 'tornillo allen M5', orientar(tornillo_allen(5, 10), h[0], h[1]), 'tornillo', bisel=0.15, montaje=(0, -100, 0), orden=0.96, giro=4)
+    en = torno([(0, -14), (10, -14), (10, -2), (13, 0), (13, 6), (10.5, 8), (8, 8), (8, 2), (0, 2)], 32)
+    for j, x in enumerate((-66.0, -24.0, 24.0, 66.0)):
+        h = impacto(M, (x, -168, 0), (0, 0, -1))
+        if h is None: continue
+        p, n = h[0], un(h[1] + np.array([0, -0.25, 0]))
+        pz(f'enchufe_mochila_{j}', 'enchufe del mazo', orientar(en, p, n), 'cromo', bisel=0.3, montaje=tuple(n * 30), orden=0.86)
+        ANCLAS.append([list(np.round(p + n * 6, 1)), list(np.round(un(np.array([0, -0.3, 1.0])), 3)), 5.5, 'techo'])
 
 def yugo():
     """a cada lado, la masa que sube del hombro al cuello (trapecio + deltoides), en tres placas con juntas de luz"""
@@ -320,6 +341,9 @@ def casco():
         ve = Manifold.hull_points(np.array([(48, 40, 4), (64, 10, 6), (46, 34, -20), (62, 6, -22), (40, 30, 4), (56, 0, 6), (40, 26, -20), (54, -2, -22)], float) * [s, 1, 1])
         for j in range(4): ve = ve - orientar(caja((-14, -1.0, -3), (14, 1.0, 30)), (s * 58, 24, -18 + j * 5.5), (s * 0.85, 0.5, 0))
         pz(f'ventila_{nom}', 'ventilación lateral', ve, 'acero_negro', 'cabeza', bisel=0.4, montaje=(s * 24, 10, 0), orden=0.75)
+    for pieza, (x, z) in (('mascara_frente', (44, 30)), ('mascara_frente', (-44, 30)), ('mejilla_0_d', (36, -20)), ('mejilla_0_i', (-36, -20))):
+        h = impacto(PIEZAS_M[pieza], (x, 300, z), (0, -1, 0))
+        if h is not None: pz(f'tornillo_{pieza}_{"d" if x > 0 else "i"}', 'tornillo allen M4', orientar(tornillo_allen(4, 8), h[0], h[1]), 'tornillo', 'cabeza', bisel=0.1, montaje=tuple(h[1] * 20), orden=0.97, giro=3)
     # mentón (oscuro) con rejilla de cinco ranuras
     MT = espejo([(0, 98, -78), (18, 92, -77), (0, 86, -110), (20, 76, -108), (0, 72, -132), (12, 62, -135)])
     menton = Manifold.hull_points(np.r_[MT, MT - [0, 20, 0]])
@@ -361,13 +385,13 @@ def casco():
     for nom, p0, p1, e0, e1, m_ in PC:
         pl = placa_casco(p0, p1, e0, e1); PIEZAS_M['casco_' + nom] = pl
         pz('placa_' + nom, 'placa del casco', pl, m_, 'cabeza', bisel=1.0, seg=3, montaje=tuple((ecs((p0 + p1) / 2, (e0 + e1) / 2) - HC) / 3), orden=0.78)
-    al = np.radians(np.linspace(40, 168, 30))                                              # cresta: frente → coronilla → nuca
-    pts = np.array([HC + np.array([0, (RC[1] + 1) * math.cos(a), (RC[2] + 1) * math.sin(a)]) for a in al]); cr = None
-    for a_, b_ in zip(pts[:-1], pts[1:]):
-        na = un(a_ - HC); nb = un(b_ - HC)
-        h = Manifold.hull_points(np.array([a_ + (-4, 0, 0), a_ + (4, 0, 0), b_ + (-4, 0, 0), b_ + (4, 0, 0), a_ + na * 9 + (-1.5, 0, 0), a_ + na * 9 + (1.5, 0, 0), b_ + nb * 9 + (-1.5, 0, 0), b_ + nb * 9 + (1.5, 0, 0)]))
-        cr = h if cr is None else cr + h
-    pz('cresta', 'cresta', cr, 'pintura_titanio_b', 'cabeza', bisel=0.6, seg=3, montaje=(0, 0, 40), orden=0.86)
+    sag = lambda a, ex=0.0: HC + np.array([0, (RC[1] + ex) * math.cos(a), (RC[2] + ex) * math.sin(a)])  # arco sagital (a en rad)
+    for k, (a0, a1) in enumerate(((52, 68), (71, 87), (90, 106), (109, 125), (128, 144), (147, 160))):
+        a0, a1 = math.radians(a0), math.radians(a1); h = 9 + 2.2 * k; atras = un(sag(a1) - sag(a0))
+        q0, q1 = sag(a0, -1), sag(a1, -1); n0, n1 = un(q0 - HC), un(q1 - HC)
+        aleta = Manifold.hull_points(np.array([q0 + (-6, 0, 0), q0 + (6, 0, 0), q1 + (-6, 0, 0), q1 + (6, 0, 0),
+                                               q0 + n0 * h * 0.55 + (-2, 0, 0), q0 + n0 * h * 0.55 + (2, 0, 0), q1 + n1 * h + atras * 6 + (-1.6, 0, 0), q1 + n1 * h + atras * 6 + (1.6, 0, 0)]))
+        pz(f'cresta_{k}', 'aleta de la cresta', aleta, 'pintura_titanio_b', 'cabeza', bisel=0.6, seg=3, montaje=tuple(n1 * 40), orden=0.86 + k * 0.002)
     # sensor redondo a la derecha (aletas y anillo de luz) con antena; óptica lateral a la izquierda
     so = np.array([74.0, -32.0, 2.0])
     sen = orientar(torno([(0, 0), (31, 0), (33, 4), (33, 13), (27, 17), (0, 17)], 8), so, (1, 0, 0))
@@ -393,8 +417,9 @@ def casco():
     rastas = [(214, -18), (232, -20), (250, -22), (290, -22), (308, -20), (326, -18), (222, 2), (242, 6), (298, 6), (318, 2), (236, -44), (304, -44)]
     for k, (ph, ep) in enumerate(rastas):
         q = ecs(ph, ep, 0.5); n = n_ecs(q); s = 1.0 if q[0] > 0 else -1.0
-        xe = s * min(176, 118 + abs(q[0]) * 0.8 + (k % 3) * 10); ye = -188 - (k % 2) * 12; ze = -300 - (k % 4) * 22 - (12 if ep < -30 else 0)
-        P = spline([q - n * 4, q + n * 24, q + n * 52 + (s * 10, 0, -40), (xe * 0.78, ye + 8, (q[2] + ze) * 0.5 - 30), (xe, ye, ze)], 14)
+        # rígidas y cortas: caen hacia atrás por encima del yugo y la mochila, así la cabeza puede girar (web: ±18°) sin meterlas en la espalda
+        xe = s * min(150, 96 + abs(q[0]) * 0.7 + (k % 3) * 10); ye = -232 - (k % 2) * 10; ze = -186 - (k % 4) * 12 - (10 if ep < -30 else 0)
+        P = spline([q - n * 4, q + n * 24, q + n * 50 + (s * 8, -6, -30), (xe * 0.8, ye + 18, (q[2] + ze) * 0.5 - 8), (xe, ye, ze)], 14)
         r = 6.4 if k % 3 else 5.2
         pz(f'rasta_{k}', 'rasta de cable', tubo(P, r, 12), 'cable_negro' if k % 4 else 'trenzado', 'cabeza', bisel=0.0, montaje=tuple(n * 30), orden=0.9)
         pz(f'rasta_{k}_enchufe', 'enchufe de la rasta', orientar(torno([(0, -6), (r + 3.2, -6), (r + 3.2, 4), (r + 1.6, 7), (0, 7)], 24), q, n), 'aluminio_oscuro', 'cabeza', bisel=0.3, montaje=tuple(n * 26), orden=0.88)
@@ -446,6 +471,7 @@ def calcos():
     calco('calco_barras', *barras([2, 1, 1, 1, 3, 1, 1, 2, 1, 1, 2, 3, 1, 1, 1, 2, 1, 1, 3, 1, 2, 1, 1], 12), PIEZAS_M['pectoral_i'], p, t, n, 'calco_blanco')
     p = env(90, -857, 24); n = normal_env(90, -857)
     calco('calco_hebilla', *franjas2d(58, 14, 6), PIEZAS_M['hebilla'], p + (0, 0, -10), (-1, 0, 0), n, 'calco_amarillo')
+    calco('calco_ceja', *texto('Δ', 11), PIEZAS_M['mascara_frente'], np.array([0.0, 112.0, 30.0]), (-1, 0, 0), un((0, 0.8, 0.6)), 'calco_naranja', marco='cabeza')
     q = ecs(-18, 18, 0.0); calco('calco_casco', *texto('G05', 11), PIEZAS_M['casco_sien_d'], q, (0, 1, 0), n_ecs(q), 'calco_blanco', marco='cabeza')
 
 # ---------------- escena ----------------
@@ -511,7 +537,7 @@ def construir():
         marco = 'cabeza' if tipo == 'nuca' else 'torso'; d = np.array(d)
         for j, off in enumerate(((0, 0, 0), (7, 0, 5), (-7, 0, 5))):
             pj = np.array(p) + np.array(off) * (0.8 if tipo == 'nuca' else 1.0); p0 = (pj - CUELLO) / ESC_CABEZA if marco == 'cabeza' else pj
-            q = pj + d * 140; arriba = np.array([pj[0] * 0.35 + off[0] * 3, -110 + (i % 3 - 1) * 30 + j * 12, 1500])
+            q = pj + d * 140; arriba = np.array([pj[0] * 0.35 + off[0] * 3, (-110 if tipo == 'nuca' else -250) + (i % 3 - 1) * 30 + j * 12, 1500])
             cable(f'mazo_techo_{i}_{j}', [[marco, *p0], [marco, *(p0 + d * 40)], ['cuerpo' if marco == 'torso' else 'torso', *q], ['cuerpo', *(q * 0.5 + arriba * 0.5 + np.array([0, 0, 140]))], ['cuerpo', *arriba]],
                   r * (1.25 if j == 0 else 0.9), 'trenzado' if j == 0 else ('cable_negro' if j == 1 else 'manguera'), muestras=160, seccion='cb' if marco == 'cabeza' else 'to')
     for g, tq in enumerate((18, 62, 118, 162, 232, 308)):                       # seis mazos de cinco cables, con una funda
