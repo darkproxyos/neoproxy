@@ -1,0 +1,98 @@
+{
+ "partes": {
+  "altar": {
+   "v": 520,
+   "t": 304,
+   "fase": false
+  },
+  "loto": {
+   "v": 12394,
+   "t": 13840,
+   "fase": true
+  },
+  "surcos": {
+   "v": 160,
+   "t": 320,
+   "fase": true
+  },
+  "trazas": {
+   "v": 288,
+   "t": 432,
+   "fase": true
+  },
+  "anillo": {
+   "v": 47068,
+   "t": 93252,
+   "fase": false
+  },
+  "llamas": {
+   "v": 4428,
+   "t": 8364,
+   "fase": true
+  },
+  "lamparas": {
+   "v": 4032,
+   "t": 7560,
+   "fase": true
+  },
+  "emblema": {
+   "v": 896,
+   "t": 1752,
+   "fase": false
+  },
+  "kailash": {
+   "v": 65000,
+   "t": 128125,
+   "fase": true
+  },
+  "kailash#1": {
+   "v": 21216,
+   "t": 41279,
+   "fase": true
+  },
+  "r_damaru": {
+   "v": 646,
+   "t": 1264,
+   "fase": false
+  },
+  "r_agni": {
+   "v": 322,
+   "t": 640,
+   "fase": false
+  },
+  "r_agni_llama": {
+   "v": 676,
+   "t": 1344,
+   "fase": false
+  },
+  "r_trishula": {
+   "v": 286,
+   "t": 396,
+   "fase": false
+  },
+  "r_chandra": {
+   "v": 230,
+   "t": 456,
+   "fase": false
+  },
+  "r_naga": {
+   "v": 3266,
+   "t": 6460,
+   "fase": false
+  },
+  "r_mala": {
+   "v": 2014,
+   "t": 3588,
+   "fase": false
+  }
+ },
+ "anillo": {
+  "centro": [
+   0.0,
+   0.8,
+   7.6
+  ],
+  "radio": 7.0,
+  "a0": 0.3839724354387525
+ }
+}

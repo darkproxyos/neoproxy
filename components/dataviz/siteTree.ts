@@ -182,6 +182,7 @@ export const SITE_TREE: SiteNode = {
             { name: 'HEMIBRAIN', href: '/lab/hemibrain' },
             { name: 'WETWARE // HOLOGRAMA', href: '/lab/wetware' },
             { name: 'THE WIRED', href: '/games/wired' },
+            { name: 'SHIVA // WIRED · ESCENARIO', href: '/shiva' },
             { name: 'STARDUST', href: '/npos/stardust' },
             { name: 'ETÉREO', href: '/etereo' },
             { name: 'SYNTH', href: '/draw/synth' },
